@@ -1,0 +1,19 @@
+[package]
+name = "pragma_runtime_transform"
+description = "The pragma runtime transform hierarchy: local and global transforms, parents and children, parallel propagation"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+keywords.workspace = true
+categories.workspace = true
+# Unpublished until the API review (DECISIONS.md #4).
+publish = false
+
+[dependencies]
+pragma_runtime_core = { workspace = true }
+
+[lints]
+workspace = true
