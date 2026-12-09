@@ -99,8 +99,9 @@ documented fatal paths.
 - [ ] `Transform`, `GlobalTransform`, `Parent`, `Children`; the private `math` module (#22)
 - [ ] Hierarchy commands with cycle and depth checks; `Parent`/`Children` without public
       constructors (#21)
-- [ ] Propagation as an exclusive step from the changed set (pragma_ecs E4 or the own dirty
-      set); parallel subtrees; iterative walk
+- [ ] Propagation as an exclusive step from the changed set (a kept `Query` with `Changed<T>`);
+      orphans of plain despawns detached (pragma_ecs E4 or a per-frame parent check);
+      parallel subtrees; iterative walk
 - [ ] Floating origin and its event; `Interpolate` with `alpha`
 - [ ] App states: `State<S>`, `NextState<S>`, `on_enter`/`on_exit`, `run_in` through the enable
       flag (#25)

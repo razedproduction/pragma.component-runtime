@@ -39,9 +39,9 @@ its own, replaced by the bridge when it lands (a minor release of the runtime).
 | E1 | A schedule option that turns off the automatic event update at the sync point, and a public way to update every event type of a world once (`World::update_events`) | Events must live a fixed number of *frames*, not of sync points (architecture §5, DECISIONS #34) | M1 | none acceptable: events written in fixed steps would be lost; M1 waits for E1 |
 | E2 | A per-system enable flag on a built `Schedule` (`set_enabled(name, bool)`): a disabled system stays in the graph, runs as a no-op, keeps its state | Quarantine and app states without rebuilding schedules (architecture §9, §11.1) | M2, M3 | rebuild with inert stand-ins (same name and edges, no access); resets the phase's system state; reported as a degradation |
 | E3 | `Schedule::run` reports every failed system of a run, not only the first | Attribution of every fault (fault-tolerance §3.1) | M2 | the first failure is attributed, the others are counted |
-| E4 | `Changed<T>` / removal detection usable from an exclusive step across several schedule runs (a change tick the caller keeps) | The propagation step works from changes since *its* last run (architecture §8) | M3 | propagation keeps its own dirty set fed by the hierarchy commands and a `Transform`-change system |
+| E4 | Despawn detection: the entities despawned since a tick the caller keeps (as `Query` keeps its own tick for `Changed<T>`) | An entity despawned with plain `despawn` leaves its children with a dangling `Parent`; the hierarchy step must detach them (architecture §8). `Changed<T>` itself already works across runs: a `Query` keeps its own `last_run` (pragma_ecs #27) | M3 | the hierarchy step checks `World::contains` for the parent of every entity with a `Parent` each frame: O(children), measured in the M3 benchmarks |
 
-All four are additive (minor releases of pragma_ecs 1.x).
+All four are additive (minor releases of pragma_ecs 1.x). Tracked in §4.
 
 ### 2.2 pragma.core
 
@@ -69,3 +69,16 @@ on their component's facade with a caret requirement and on the runtime crates w
 one. They are **outside the lockstep** of DECISIONS #4: each has its own version, so a
 component's major release is a major release of that integration module only, not of the
 runtime, which is why each lives in its own crate.
+
+## 4. Tracking
+
+| Requirement | Issue | Status |
+|---|---|---|
+| E1 | [pragma.component-ecs#14](https://github.com/razedproduction/pragma.component-ecs/issues/14) | open |
+| E2 | [pragma.component-ecs#15](https://github.com/razedproduction/pragma.component-ecs/issues/15) | open |
+| E3 | [pragma.component-ecs#16](https://github.com/razedproduction/pragma.component-ecs/issues/16) | open |
+| E4 | [pragma.component-ecs#17](https://github.com/razedproduction/pragma.component-ecs/issues/17) | open |
+| C1 | [pragma.core#26](https://github.com/razedproduction/pragma.core/issues/26) | open |
+| P1, P2 | not filed: issues are disabled in pragma.component-physics | — |
+| PL1 | [pragma.component-platform#1](https://github.com/razedproduction/pragma.component-platform/issues/1) | open |
+| AS1 | [pragma.component-assets#1](https://github.com/razedproduction/pragma.component-assets/issues/1) | open |

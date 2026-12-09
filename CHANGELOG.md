@@ -33,6 +33,9 @@ The format is [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versioni
 - Integration modules use the components' own ECS bridges where they exist and are versioned
   outside the lockstep (#4, #8).
 - The roadmap's dependencies on other repositories are stated as they are.
+- Requirement E4 corrected: `Changed<T>` already works across runs through a kept `Query`; what
+  pragma_ecs lacks is despawn detection, needed to detach the children of a plainly despawned
+  parent. Upstream requirements are tracked as issues (`docs/integration.md` §4).
 
 ## [0.0.1] - 2026-12-09
 

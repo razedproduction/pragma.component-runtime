@@ -323,13 +323,16 @@ pub struct Children(Vec<Entity>); // no public constructor; kept in the order of
   `Children` have no public constructor, so no other code can insert them with plain component
   commands. `set_parent` rejects a cycle and a depth over `max_depth` (default 256) with a typed
   error (a fault of the calling module) and leaves the entity where it was. A corrupt hierarchy
-  cannot be built, so propagation never has to defend against one. Despawning a parent without
-  `despawn_recursive` detaches its children (they become roots) in the same step.
+  cannot be built, so propagation never has to defend against one. A parent despawned with plain
+  `despawn` cannot be prevented, so the hierarchy step detaches its orphans (they become roots,
+  with a warning) using pragma_ecs despawn detection (integration.md E4), or until it lands by
+  checking every `Parent` each frame.
 - **Propagation** is an exclusive step at the end of `PostUpdate` (and optionally after
   `FixedUpdate`, for fixed-step systems that need fresh globals). It works from what changed,
   not from the roots:
   1. collect the entities whose `Transform` or `Parent` changed since the last propagation
-     (`Changed<T>` through a world query), and drop those that have a changed ancestor;
+     (`Changed<T>` through a `Query` the step keeps, which tracks its own last run), and drop
+     those that have a changed ancestor;
   2. for each remaining entity, its parent's `GlobalTransform` is current (it did not change, or
      it was recomputed earlier at a smaller depth), so its subtree is recomputed from there;
      subtrees are independent and computed in parallel into a scratch buffer, each walked
