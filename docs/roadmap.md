@@ -3,8 +3,12 @@
 The principle, as in pragma.core, pragma_ecs and the other components: **a vertical slice before
 breadth**. From M1 on, a headless example (`runtime_sim`) runs whole frames of a small game
 through modules on a manual clock with a per-frame world hash, and every later milestone is
-verified on it; from M2 it also runs with faults injected; from M6 it has a windowed variant
-through the integration modules.
+verified on it; from M2 it also runs with faults injected; windowed runs go through the
+integration modules, which live in pragma.engine (DECISIONS #36).
+
+**Editor first.** The ecosystem's first goal is a minimal working editor (pragma.engine
+`docs/roadmap.md`). The runtime's part of it is the [editor slice](#editor-slice) below: M1,
+the hierarchy part of M3 and the registry and scene part of M4, pulled ahead of M2.
 
 Legend: ✅ done · 🚧 in progress · 📋 planned
 
@@ -16,17 +20,16 @@ Legend: ✅ done · 🚧 in progress · 📋 planned
 | M3 | 0.3.0 | Transforms and states: the hierarchy, propagation, floating origin, interpolation; app states | 📋 |
 | M4 | 0.4.0 | Scenes: type registry, migrations, text and binary encodings, prefabs, instantiation, snapshots, record and replay | 📋 |
 | M5 | 0.5.0 | Settings, pacing and diagnostics: the settings registry and layers, frame pacing modes, budgets and degradation, `tracing`/`puffin`, `Health` | 📋 |
-| M6 | 0.6.0 | Integration I: `pragma_runtime_platform` (runner, suspend/resume), `_input`, `_assets` (async loads, hot reload); a windowed example | 📋 |
-| M7 | 0.7.0 | Integration II: `_renderer` (extract, pipelined frames), `_physics` (fixed step, writeback), `_audio`, `_ui` | 📋 |
+| M6 | 0.6.0 | Engine support I: the runner hook, suspend/resume, async results and hot reload through `FrameInput` — what pragma.engine's platform, input and assets modules need | 📋 |
+| M7 | 0.7.0 | Engine support II: the render stage as a task, pipelined frames, fault forwarding from component reports — what pragma.engine's renderer, physics, audio and UI modules need | 📋 |
 | M8 | 0.8.0 | Hardening: fuzzing (module graph, scenes, settings, replays), soak tests with random faults, bench gate, semver checks | 📋 |
 | M9 | 1.0.0 | Stable API, publication | 📋 |
 
 Milestones also depend on other repositories (DECISIONS #35, [integration.md](integration.md)):
 M1 needs pragma_ecs E1 (event update control); M2 and M3 want E2 (per-system enable flag, with a
-documented fallback) and E3/E4; M6 needs pragma.component-platform, -input and -assets, which have
-no roadmap yet (PL1, AS1); M7 needs renderer M1–M3, physics M3 plus external stepping (P1),
-audio M3 and UI M1–M5, and uses the components' own ECS bridges where they exist (renderer M7,
-UI M8, audio M8). Whatever the runtime needs is added in the other repository first.
+documented fallback) and E3/E4; the integration modules in pragma.engine need pragma.component-platform, -input and -assets
+(PL1, AS1), renderer M1–M3, physics M3 plus external stepping (P1), audio M3 and UI M1–M5, and use
+the components' own ECS bridges where they exist (renderer M7, UI M8, audio M8). Whatever the runtime needs is added in the other repository first.
 
 ---
 
@@ -127,29 +130,39 @@ documented fatal paths.
 - [ ] `tracing` spans, the `puffin` feature, `RuntimeReport` complete (#30)
 - [ ] Hot reload of settings applied in `First` (#31)
 
-## M6 — Integration I (0.6.0)
+## M6 — Engine support I (0.6.0)
 
-Needs pragma.component-platform, -input and -assets with PL1 and AS1 (integration.md §2.3).
+The integration modules themselves are pragma.engine's (DECISIONS #36); this milestone is what
+they need from the runtime.
 
-- [ ] `pragma_runtime_platform`: the platform runner on the main thread, window events into
-      `FrameInput`, focus/minimize → suspend/resume, the per-user `data_dir`
-- [ ] `pragma_runtime_input`: devices and action maps into resources, recorded in `FrameInput`
-- [ ] `pragma_runtime_assets`: the asset server as a module, handles as components, async
-      results through `FrameInput` by request id, hot reload (#31)
-- [ ] A windowed example on Windows and Linux
+- [ ] The runner hook: an external runner on the main thread builds `FrameInput` and calls
+      `app.frame`; suspend/resume; `data_dir` given by the runner
+- [ ] Async results by request id through `FrameInput`; hot reload notifications applied in
+      `First` (#31)
+- [ ] `runtime_sim` driven through a test runner that behaves like the platform runner
 
-## M7 — Integration II (0.7.0)
+## M7 — Engine support II (0.7.0)
 
-Uses the components' ECS bridges where they exist; needs physics P1 (integration.md).
+- [ ] The render stage as a task with the renderer's lifetime rules; pipelined frames (#14) and
+      their determinism run
+- [ ] Fault forwarding API for component reports (`FrameReport`, `PhysicsHealth`, UI reports)
+      into `Fault`s attributed to the forwarding module
+- [ ] Interpolation `alpha` and the floating-origin event as the physics and renderer modules
+      consume them
 
-- [ ] `pragma_runtime_renderer`: extract into `SceneCommands` (through `pragma_renderer_ecs`
-      when it ships), the renderer as a render task, `FrameReport` into faults, device loss
-      through `recover`; pipelined frames (#14) and their determinism run
-- [ ] `pragma_runtime_physics`: `PhysicsCommands` from components, one physics step per
-      `FixedUpdate` (P1), pose writeback into `Transform`, interpolation, origin shift (P2),
-      `PhysicsHealth` into faults
-- [ ] `pragma_runtime_audio`: listeners and emitters from `GlobalTransform`, voices from events
-- [ ] `pragma_runtime_ui`: `UiInput` from `FrameInput`, `UiOutput` to the renderer, UI reports
+## Editor slice
+
+Pulled ahead for stage E0–E4 of pragma.engine's roadmap; each item keeps the final public API.
+
+- [ ] E0: M1 complete
+- [ ] E1: from M3, `Transform`, `GlobalTransform`, `Parent`, `Children`, hierarchy commands,
+      propagation (floating origin and interpolation later); panics in module callbacks caught
+      (the rest of M2 later); the runner hook of M6
+- [ ] E3: **the reflection ADR** (pragma.engine DECISIONS #7): `TypeRegistry` (#23) with field
+      enumeration and typed field access and a derive macro, one mechanism for scenes, the
+      editor's inspector and the UI property grid; then the registry from M4
+- [ ] E4: from M4, scenes in the text encoding with save and load, snapshots; `FrameInput`
+      recording and replay
 
 ## M8 — Hardening (0.8.0)
 

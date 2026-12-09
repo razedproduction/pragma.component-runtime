@@ -38,7 +38,7 @@ documents are in place; the implementation lands milestone by milestone, startin
 
 ```
 game                        gameplay modules and systems, content
-pragma_runtime_<component>  integration modules: platform, input, assets, renderer, physics, audio, ui
+pragma.engine               integration modules: platform, input, assets, renderer, physics, audio, ui (DECISIONS #36)
 pragma_runtime              App, modules, frame loop, fixed step, transforms, scenes, supervisor  <- this repository
 pragma_ecs (1.x)            World, queries, systems, schedules, commands, events
 pragma_core (1.x)           thread pool, frame graph, async tasks
@@ -66,11 +66,11 @@ impl Module for Combat {
 
 let mut app = App::builder(AppConfig::default())?        // the pool, the executor, the World
     .module(TransformModule::default())?
-    .module(PhysicsModule::default())?                    // pragma_runtime_physics
-    .module(RenderModule::default())?                     // pragma_runtime_renderer
+    .module(PhysicsModule::default())?                    // pragma_engine_physics (pragma.engine)
+    .module(RenderModule::default())?                     // pragma_engine_renderer (pragma.engine)
     .module(Combat)?
     .build()?;                                            // graph and schedules validated here
-app.run(PlatformRunner::new(window_config))?;             // or HeadlessRunner for tests and servers
+app.run(PlatformRunner::new(window_config))?;             // the engine's runner; HeadlessRunner for tests and servers
 ```
 
 ## Design
@@ -79,7 +79,7 @@ app.run(PlatformRunner::new(window_config))?;             // or HeadlessRunner f
   pipelined frames, transforms, states, scenes, settings, determinism, the supervisor
 - [Fault tolerance](docs/fault-tolerance.md): the guarantees RT1–RT10, the fault model, the
   mechanisms and how every fault is tested
-- [Integration](docs/integration.md): the integration modules, what they need from pragma_ecs,
+- [Integration](docs/integration.md): what the integration modules (in pragma.engine) need from pragma_ecs,
   pragma.core and the components, and the fallbacks
 - [Performance](docs/performance.md): targets and methodology
 - [Roadmap](docs/roadmap.md)

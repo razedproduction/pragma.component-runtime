@@ -2,7 +2,11 @@
 
 Status: **design** (M0). This document is the runtime's contract with the components it builds
 on and integrates: what each integration module does, what it relies on, and what the runtime
-needs added upstream. Decisions: [DECISIONS.md](../DECISIONS.md) #7, #8, #33–#35.
+needs added upstream. Decisions: [DECISIONS.md](../DECISIONS.md) #7, #33–#36.
+
+The integration modules themselves live in **pragma.engine** (DECISIONS #36), named
+`pragma_engine_<component>`; the names `pragma_runtime_<component>` below refer to them. This
+document stays here as the contract they follow and the list of upstream requirements.
 
 **Rule** (DECISIONS #35): something the runtime needs from a component is added in that
 component's repository first, by its process (a decision record there, its tests, its release);

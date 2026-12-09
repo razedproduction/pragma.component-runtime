@@ -27,7 +27,7 @@ The goals, in order of priority when they conflict:
 
 ```
 game                        gameplay modules and systems, content
-pragma_runtime_<component>  integration modules: platform, input, assets,          (M6–M7)
+pragma.engine               integration modules: platform, input, assets,          (DECISIONS #36)
                             renderer, physics, audio, ui
 pragma_runtime              facade: features `transform`, `scene`                  <- this repository
   ├─ pragma_runtime_scene   type registry, scenes, prefabs, snapshots
@@ -59,7 +59,7 @@ thread the runtime starts besides the pool is the hang monitor (§11.4, DECISION
 | 2 | `pragma_runtime_scene` | `TypeRegistry`, `Scene` data, text and binary encodings, migrations, prefabs, instantiation with entity remapping, snapshots, `SceneModule` |
 | 3 | `pragma_runtime_test` | `TestApp`: headless deterministic frames, scripted input, world hashes, worker-count comparison, fault injection |
 | 4 | `pragma_runtime` | facade: re-exports, features; a prelude from M1 |
-| 5 | `pragma_runtime_<component>` | integration modules, one per component (DECISIONS #8) |
+| — | (pragma.engine) | the integration modules, one per component, live in the engine repository (DECISIONS #36) |
 
 **The module rule** (DECISIONS #9). The `Module` trait and its context types live in
 `pragma_runtime_core`. The contexts are concrete structs, not trait objects: registering a
@@ -78,8 +78,8 @@ facade, integration modules on the crates they need.
 // Sketch (M1).
 let mut app = App::builder(AppConfig::default())?      // creates the pool, executor, World
     .module(TransformModule::default())?
-    .module(PhysicsModule::new(PhysicsConfig::default()))?   // pragma_runtime_physics
-    .module(RenderModule::new(render_config))?               // pragma_runtime_renderer
+    .module(PhysicsModule::new(PhysicsConfig::default()))?   // pragma_engine_physics (pragma.engine)
+    .module(RenderModule::new(render_config))?               // pragma_engine_renderer (pragma.engine)
     .module(GameModule)?                                      // the game's own
     .build()?;                       // validates the module graph and every phase schedule
 app.run(HeadlessRunner::frames(600))?;   // or the platform runner (M6)
@@ -550,13 +550,14 @@ workers, in `Sequential` and `Pipelined` modes, on Windows and Linux.
 - Components keep their own contracts (renderer #42, physics #8, UI #31); the runtime's hash
   covers the world, and integration modules may add their component's hash.
 
-## 14. Runners and platforms (M1 headless, M6 platform; DECISIONS #8)
+## 14. Runners and platforms (M1 headless, M6 runner hook; DECISIONS #36)
 
 - A **runner** owns the loop: it builds `FrameInput` (reads the clock, pumps events, collects
   ready async results) and calls `app.frame(input)`. `HeadlessRunner` (a number of frames, until
   exit, or as fast as possible with a manual clock) is in the app crate and is what tests,
   servers and CI use.
-- The **platform runner** lives in `pragma_runtime_platform` (M6): it drives frames from the OS
+- The **platform runner** lives in pragma.engine (`pragma_engine_platform`, DECISIONS #36); the
+  runtime provides the runner hook it needs (M6). It drives frames from the OS
   event loop of pragma.component-platform on the main thread, turns window events into
   `FrameInput`, maps focus/minimize to `suspend`/`resume`, and provides `data_dir`.
 - Windows and Linux (x86_64), as the ecosystem. Nothing in the runtime crates is
