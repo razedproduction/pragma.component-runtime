@@ -3,7 +3,8 @@
 //! **Status: M0, repository foundation.** Planned (roadmap M1, M2, M3, M5): `App`, the single
 //! owner of the engine — the pool, the executor, the `World` and the modules; the module graph,
 //! validated once at build time (dependencies, cycles, duplicate names); the frame loop with its
-//! fixed phases (`docs/architecture.md` §5), each a `pragma_ecs` schedule; the fixed-step
+//! fixed phases (`docs/architecture.md` §5), each a `pragma_ecs` schedule, exclusive steps
+//! between them and the render stage after `Extract`; the fixed-step
 //! accumulator with interpolation (§7); app states (§9); runners (headless now, the platform's
 //! event loop through an integration module); and the supervisor that contains, recovers and
 //! reports faults (`docs/fault-tolerance.md`).

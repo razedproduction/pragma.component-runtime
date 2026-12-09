@@ -6,8 +6,9 @@
 //!
 //! What this crate will own (roadmap M1, M2, M5):
 //!
-//! - **The module contract**: the `Module` trait and the context traits the app implements, so
-//!   a module depends on this crate alone (`docs/architecture.md` §2–§3, DECISIONS.md #9).
+//! - **The module contract**: the `Module` trait and the context types (`BuildCx`, `StartCx`,
+//!   `StopCx`) the app fills, so a module depends on this crate alone
+//!   (`docs/architecture.md` §2–§3, DECISIONS.md #9).
 //! - **Time**: the `Clock` trait with a system and a manual clock, `FrameTime` (real, virtual,
 //!   fixed), so that systems read time from a resource and never from the OS
 //!   (`docs/architecture.md` §6, DECISIONS.md #13).

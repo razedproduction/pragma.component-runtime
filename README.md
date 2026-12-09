@@ -17,8 +17,9 @@ something fails. The runtime owns them once, for every game:
   integrations of the platform, input, assets, renderer, physics, audio and UI are modules with
   exactly the access a game's own module has.
 - **The frame.** A fixed list of phases, each a validated parallel `pragma_ecs` schedule on the
-  one pragma.core pool; a fixed step with an explicit overrun policy and interpolation; time
-  only from resources, never from a clock; simulation of frame N+1 overlapping rendering of N.
+  one pragma.core pool; events that live exactly one frame across phases and fixed steps; a
+  fixed step with an explicit overrun policy and interpolation; time only from resources, never
+  from a clock; simulation of frame N+1 overlapping rendering of N.
 - **The supervisor.** Faults are contained to a system, a module or the app; optional modules
   are quarantined, essential ones recovered with backoff; budgets drive degradation; a hang
   monitor names a stuck phase; every crash leaves a report, and repeated crashes start in safe
@@ -56,7 +57,7 @@ impl Module for Combat {
     fn name(&self) -> &'static str { "game.combat" }
     fn dependencies(&self) -> &[Dependency] { &[Dependency::required("pragma.physics")] }
     fn criticality(&self) -> Criticality { Criticality::Essential }
-    fn build(&mut self, cx: &mut dyn BuildCx) -> Result<(), RuntimeError> {
+    fn build(&mut self, cx: &mut BuildCx<'_>) -> Result<(), RuntimeError> {
         cx.add_system(Phase::FixedUpdate, "damage", damage)?;   // a pragma_ecs system
         cx.add_system(Phase::Update, "hud", hud)?;
         Ok(())
@@ -78,8 +79,15 @@ app.run(PlatformRunner::new(window_config))?;             // or HeadlessRunner f
   pipelined frames, transforms, states, scenes, settings, determinism, the supervisor
 - [Fault tolerance](docs/fault-tolerance.md): the guarantees RT1–RT10, the fault model, the
   mechanisms and how every fault is tested
+- [Integration](docs/integration.md): the integration modules, what they need from pragma_ecs,
+  pragma.core and the components, and the fallbacks
+- [Performance](docs/performance.md): targets and methodology
 - [Roadmap](docs/roadmap.md)
 - [Decision log](DECISIONS.md)
+
+## Security
+
+See [SECURITY.md](SECURITY.md).
 
 ## Reliability
 

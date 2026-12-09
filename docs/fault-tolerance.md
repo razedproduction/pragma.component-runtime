@@ -1,6 +1,6 @@
 # Fault tolerance
 
-Status: **design** (M0). Decisions: [DECISIONS.md](../DECISIONS.md) #16–#20, #32. Mechanisms are
+Status: **design** (M0). Decisions: [DECISIONS.md](../DECISIONS.md) #16–#20, #28, #32. Mechanisms are
 described in [architecture.md](architecture.md) §11; this document is the contract.
 
 Fault tolerance is a **mandatory property of every pragma component** (owner, 2026-12-08). Each
@@ -15,14 +15,14 @@ order and leaves a report.**
 
 | ID | Guarantee |
 |---|---|
-| RT1 | **No panic leaves the frame.** First line: no panics by construction (lints `unwrap_used`, `expect_used`, `panic`, `indexing_slicing`, as the ecosystem). Second line: a panic in a system, a module callback (`build`, `start`, `recover`, `stop`) or a pool task is caught (pragma.core `catch_unwind`, pragma_ecs `SystemPanicked`, the runtime around module callbacks) and becomes a `Fault` of the module it belongs to. Limits, stated: catching needs `panic = "unwind"`; with `panic = "abort"` only the first line and the crash report (RT7) hold. |
+| RT1 | **No panic leaves the frame.** First line: no panics by construction (lints `unwrap_used`, `expect_used`, `panic`, `indexing_slicing`, as the ecosystem). Second line: a panic in a system, an exclusive step, a render task, a module callback (`build`, `start`, `recover`, `stop`) or a pool task is caught (pragma.core `catch_unwind`, pragma_ecs `SystemPanicked`, the runtime around module callbacks) and becomes a `Fault` of the module it belongs to. Limits, stated: catching needs `panic = "unwind"`; with `panic = "abort"` only the first line and the crash report (RT7) hold. |
 | RT2 | **Containment.** A fault is confined to the smallest unit that holds it: system → module → app. Other modules run normally; a quarantined optional module takes only its required dependents with it. |
 | RT3 | **The world is never half-changed by a fault.** Structural changes are commands applied at sync points (pragma_ecs); a failed system's commands are discarded; the supervisor acts only between phases (architecture §11.3). A module restart never runs in the middle of a phase. |
-| RT4 | **No silent hang.** Every wait in the runtime is bounded (stop timeouts, async results polled, never awaited in a frame). A phase that does not finish is detected by the hang monitor, named (phase, systems in flight, task labels) and, past the fatal threshold, turned into a crash report and an abort by policy. |
+| RT4 | **No silent hang.** The runtime itself never waits without a bound (async results are polled, never awaited in a frame). Module code that does not return — a phase, a step, a render task, `recover`, `stop` — cannot be cancelled in safe Rust, so it is detected by the hang monitor on the wall clock, named, and past the fatal threshold turned into a crash report and the end of the process (by policy for phases; always for shutdown). |
 | RT5 | **Graceful degradation instead of failure** for resource faults: time budgets, memory, device loss, a full queue — the module lowers its quality or is quarantined; the frame continues. |
 | RT6 | **Bounded resources.** Every queue and buffer the runtime owns has a capacity; growth beyond it is a reported fault, never an unbounded allocation or an abort; allocations whose size input sets use `try_reserve`. |
 | RT7 | **Every crash leaves a report.** A panic writes a crash report before the process ends; a native crash is detected at the next start by the dirty-shutdown sentinel; repeated crashes start the game in safe mode. |
-| RT8 | **Recoverable state.** Snapshots (scenes machinery) and the `FrameInput` record reproduce a session; a fault that inputs cause is reproduced exactly by replay (architecture §13). |
+| RT8 | **Recoverable state.** Snapshots (scenes machinery) and the `FrameInput` record reproduce a session; a fault that inputs cause is recomputed exactly by replay, and machine-local decisions (time, memory, hangs, component faults) are replayed from their recorded `ControlEvent`s (architecture §13). |
 | RT9 | **Untrusted data is never trusted.** Scenes, prefabs, settings files, command lines and replays are parsed with limits and validated; a bad value is rejected with a warning and the previous or default value stays; a bad file never prevents the game from starting. |
 | RT10 | **Everything is reported.** `RuntimeReport` lists every fault, its module, the recovery taken and counters; `Health` summarizes each module; `tracing` events carry details. Nothing is fixed silently. |
 
@@ -35,7 +35,7 @@ order and leaves a report.**
 | Software | a system returns an error or panics; a module callback panics; an internal invariant broken | phase run, supervisor | circuit breaker per module → quarantine / retry |
 | Component | renderer device lost, a render feature failing, physics island divergence, audio device gone, UI handler panic | the component, then its integration module | the component recovers itself; the module reports; escalation only if it cannot |
 | Resource | frame or module over its time budget; fixed-step overrun; out of memory; a full queue | frame loop, supervisor | degrade, drop time by policy, quarantine on OOM that persists |
-| Hang | a phase or a module's `stop` that does not return | hang monitor | warning; past the fatal threshold, crash report + abort (policy) |
+| Hang | a phase, a step, a render task or a module callback (`recover`, `stop`) that does not return | hang monitor (wall clock) | warning; past the fatal threshold, crash report + end of the process (policy; always during shutdown) |
 | Data | corrupt or hostile scene, prefab cycle, unknown component, bad settings file, truncated replay | scene loader, settings, replay reader | reject the item with a warning; defaults; opaque blobs for unknown types |
 | Process | panic with `abort`, native crash, power loss | panic hook, sentinel | crash report; safe mode after repeated crashes |
 
@@ -43,22 +43,26 @@ order and leaves a report.**
 
 ### 3.1 Attribution
 
-Every system is registered under its module (`"module/system"`), and the runtime keeps a table
-from system index to module, built at `build`. A `SystemFailed` / `SystemPanicked` from a
+Every system, exclusive step and render task is registered under its module (`"module/system"`),
+and the runtime keeps a table to the module, built at `build`. A `SystemFailed` / `SystemPanicked` from a
 schedule, a `JobError::Panicked` from a module's pool task (via its `TaskLabel`) and a fault
 reported by an integration module all resolve to a module id without string parsing in the
-frame.
+frame. `Schedule::run` returns the first failed system only; every failure of a run is named once
+pragma_ecs E3 lands (integration.md §2.1), until then the others are counted.
 
 ### 3.2 Circuit breaker and quarantine
 
 - Per module: a ring of the last fault frames. `N` faults within `W` frames (defaults 3 / 120)
   open the breaker. A single fault closes nothing: the system just did not run in that frame,
   and pragma_ecs already skipped what was ordered after it.
-- **Quarantine** (optional modules): the schedules of the affected phases are rebuilt without
-  the module's systems — once, in `Last`, from the schedule shape cache, so toggling a module
-  back is cheap. Its resources and entities stay. Dependents with a *required* dependency on it
+- **Quarantine** (optional modules): the module's systems are disabled through the per-system
+  enable flag (pragma_ecs E2), its exclusive steps and render tasks skipped — no schedule is
+  rebuilt, so every `after`/`before` edge and every system's state stay valid, and re-enabling is
+  a flag. Fallback without E2: the phase is rebuilt with inert stand-ins of the same names and
+  edges, which resets the phase's system state (reported as a degradation). Its resources and
+  entities stay. Dependents with a *required* dependency on it
   are quarantined too; *optional* dependents continue.
-- `retry_module(name)` (API and console command) closes the breaker and re-adds the systems,
+- `retry_module(name)` (API and console command) closes the breaker and re-enables the systems,
   after `recover` succeeds.
 
 ### 3.3 Recovery of essential modules
@@ -74,8 +78,8 @@ picture or silence, never a crash. When the limit is reached: `SafeMode` if conf
 - **Fixed-step overrun** is handled by the policy (architecture §7); `DropTime` cannot spiral.
 - **`max_delta`** clamps a long frame.
 - **Budgets** per phase and per module with hysteresis drive `Degradation` (architecture §11.5).
-- **Hangs**: heartbeat + monitor (architecture §11.4). The monitor itself allocates nothing after
-  start and holds no lock the frame takes.
+- **Hangs**: heartbeat + monitor on the wall clock (architecture §11.4). The monitor itself
+  allocates nothing after start and holds no lock the frame takes.
 
 ### 3.5 Memory
 
@@ -88,8 +92,9 @@ picture or silence, never a crash. When the limit is reached: `SafeMode` if conf
 
 ### 3.6 Crash path
 
-- Panic hook (chained): writes the report described in architecture §11.6 into a buffer reserved
-  at start, then to `crash/<timestamp>.txt` next to the user data, then calls the previous hook.
+- Panic hook (one per process, chained; off in `TestApp`): writes the report described in
+  architecture §11.6 into a buffer reserved at start, then to `<data_dir>/crash/<timestamp>.txt`,
+  then calls the previous hook.
 - Dirty-shutdown sentinel and consecutive crash counter → safe mode.
 - What cannot be caught without `unsafe` (native faults, stack overflow) is stated, not hidden:
   the sentinel reports it at the next start.
@@ -137,7 +142,9 @@ pub struct Fault {
 | `inject::system_panics("m/s", frame)` / `system_fails` | the frame completes, the fault is attributed to `m`, the breaker counts it, dependents keep running |
 | `inject::start_fails("m")` (optional / essential) | quarantine and continue / reverse stop and the typed error |
 | `inject::recover_fails("m", n)` | retries with backoff, then the configured final policy |
-| `inject::phase_hangs(phase, duration)` | monitor warning with phase and system names; fatal path in a child process |
+| `inject::step_fails("m/step")` / `inject::render_task_fails("m/task")` | attribution to `m`, the rest of the frame runs; for a render task, the outcome reaches `Last` in both frame modes |
+| `inject::phase_hangs(phase, duration)` / `inject::stop_hangs("m")` | monitor warning naming the phase; fatal path and the sentinel left in place, in a child process |
+| `inject::control_event(e)` in a replay | the replay reproduces the recorded decision and the hashes |
 | `inject::oom("m")` (failing allocator, as pragma.core `tests/oom.rs`) | `FreeMemory` degradation, then quarantine; no abort |
 | `inject::corrupt_file(kind)` | defaults or rejection with a warning; the app starts |
 | `inject::component_fault(kind)` (through mock integration modules) | the component's own recovery is reported and not duplicated |
@@ -153,3 +160,8 @@ checking memory does not grow.
 - An infallible allocation inside a dependency still aborts on OOM; budgets and capacities
   make this unlikely, not impossible.
 - Native crashes are reported after the fact, not caught (DECISIONS #6, #20).
+- The sentinel cannot tell a crashed run from another instance running on the same `data_dir`
+  (checking whether a process is alive needs the platform); two instances sharing a directory
+  may be misread as one crash. Safe mode needs two in a row, and the platform module can give
+  each instance its own directory.
+- Until pragma.core C1 lands, a release hang report names the phase, not the systems in flight.

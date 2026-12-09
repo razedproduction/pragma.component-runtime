@@ -41,11 +41,16 @@ A new crate, module or integration module is considered done when it has:
 ## Systems and modules
 
 - Read time only from `FrameTime` / `FixedTime`; never from a clock.
+- Prefer systems; use an exclusive step only for work that needs `&mut World` or access by
+  `Entity`, and keep it coarse.
+- Render tasks never read the world: everything they need is produced in `Extract`.
+- Anything machine-dependent (time, completed I/O, decisions) enters through `FrameInput`.
 - Change the hierarchy and spawn or despawn only through commands.
 - Talk to other modules through components, events and command queues; no callbacks.
 - Bound every queue you own; report overflow instead of growing in a frame.
-- An integration module adds to its component only through that component's public API; a
-  missing capability is added in the component's repository first.
+- An integration module uses its component's ECS bridge where one exists and its public API
+  otherwise; a missing capability is added in the component's repository first and listed in
+  `docs/integration.md` (DECISIONS #35).
 
 ## `unsafe`
 
