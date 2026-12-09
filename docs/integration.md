@@ -23,8 +23,8 @@ the fixed step, the render stage, and turning the component's reports into fault
 
 | Module | Component (its milestone the module needs) | Phases | Faults it forwards |
 |---|---|---|---|
-| `pragma_runtime_platform` | pragma.component-platform (no roadmap yet: window, event loop, DPI, surfaces) | the runner; `data_dir`; suspend/resume | window or surface loss, event loop errors |
-| `pragma_runtime_input` | pragma.component-input (no roadmap yet) | `FrameInput` → `PreUpdate` action maps | device lost, invalid bindings |
+| `pragma_runtime_platform` | pragma.component-platform M1 (window, event loop, DPI, surfaces) | the runner; `data_dir`; suspend/resume | window or surface loss, event loop errors |
+| `pragma_runtime_input` | pragma.component-input M1 (keyboard, mouse), M3 (action maps) | `FrameInput` → `PreUpdate` action maps | device lost, invalid bindings |
 | `pragma_runtime_assets` | pragma.component-assets (no roadmap yet: VFS, async loads, handles, hot reload) | requests from systems; results through `FrameInput`; reloads in `First` | failed loads per asset, failed reloads |
 | `pragma_runtime_renderer` | pragma.component-renderer M1–M3 (frame loop, assets, 3D scene); its `pragma_renderer_ecs` bridge M7 | `Extract` (bridge systems), render stage (`Renderer::render`), `Last` (report) | `FrameReport` degradations, quarantined features, device loss → `recover` |
 | `pragma_runtime_physics` | pragma.component-physics M3 (frame graph, `PhysicsFrame`, fixed step); no ECS bridge planned, so the translation lives here | `FixedUpdate` (commands, one step, events), `PostUpdate` (pose writeback) | `PhysicsHealth` entries, `desync_risk` |
