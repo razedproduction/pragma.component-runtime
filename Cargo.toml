@@ -1,0 +1,55 @@
+[workspace]
+resolver = "3"
+members = ["crates/*"]
+
+[workspace.package]
+version = "0.0.1"
+edition = "2024"
+rust-version = "1.88"
+license = "MIT"
+authors = ["razed <razed.production@yandex.ru>"]
+repository = "https://github.com/razedproduction/pragma.component-runtime"
+keywords = ["gamedev", "engine", "game-loop", "runtime", "pragma"]
+categories = ["game-development", "game-engines"]
+
+[workspace.dependencies]
+# Internal crates: exact versions (lockstep), as in pragma.core (DECISIONS.md #4).
+pragma_runtime_core = { path = "crates/pragma_runtime_core", version = "=0.0.1" }
+pragma_runtime_app = { path = "crates/pragma_runtime_app", version = "=0.0.1" }
+pragma_runtime_transform = { path = "crates/pragma_runtime_transform", version = "=0.0.1" }
+pragma_runtime_scene = { path = "crates/pragma_runtime_scene", version = "=0.0.1" }
+pragma_runtime_test = { path = "crates/pragma_runtime_test", version = "=0.0.1" }
+
+# The scheduler every pragma component runs on, and the ECS that holds the engine's state
+# (DECISIONS.md #2, #7). The runtime is the one place in the ecosystem that creates the pool.
+pragma_core = "1.1.0"
+pragma_ecs = "1.0.2"
+
+# External - pure Rust only (deny.toml). Serialization, math and the integrated components join
+# the tree with the milestone that uses them (DECISIONS.md #5, #22, #27).
+thiserror = "2.0.21"
+
+[workspace.lints.rust]
+missing_docs = "warn"
+missing_debug_implementations = "warn"
+unsafe_op_in_unsafe_fn = "deny"
+unexpected_cfgs = { level = "warn", check-cfg = ["cfg(loom)"] }
+
+[workspace.lints.clippy]
+unwrap_used = "deny"
+expect_used = "deny"
+panic = "deny"
+indexing_slicing = "deny"
+todo = "deny"
+unimplemented = "deny"
+unreachable = "warn"
+dbg_macro = "deny"
+undocumented_unsafe_blocks = "deny"
+arithmetic_side_effects = "warn"
+
+[profile.release]
+lto = "thin"
+codegen-units = 1
+
+[profile.bench]
+debug = true

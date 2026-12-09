@@ -1,0 +1,21 @@
+[package]
+name = "pragma_runtime_core"
+description = "The foundation of the pragma runtime: errors, time and clocks, frame input, reports, faults and health, settings"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+keywords.workspace = true
+categories.workspace = true
+# Unpublished until the API review (DECISIONS.md #4).
+publish = false
+
+[dependencies]
+pragma_core = { workspace = true }
+pragma_ecs = { workspace = true }
+thiserror = { workspace = true }
+
+[lints]
+workspace = true

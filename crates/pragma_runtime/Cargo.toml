@@ -1,0 +1,28 @@
+[package]
+name = "pragma_runtime"
+description = "A fast, fault-tolerant game runtime on pragma.core and pragma_ecs: modules, the frame loop, fixed step, transforms, scenes, supervision, in pure Rust"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+keywords.workspace = true
+categories.workspace = true
+# Unpublished until the API review (DECISIONS.md #4).
+publish = false
+
+[features]
+default = ["transform", "scene"]
+# The transform hierarchy and its propagation.
+transform = ["dep:pragma_runtime_transform"]
+# Scenes, prefabs, the type registry and snapshots (implies `transform`).
+scene = ["transform", "dep:pragma_runtime_scene"]
+
+[dependencies]
+pragma_runtime_app = { workspace = true }
+pragma_runtime_transform = { workspace = true, optional = true }
+pragma_runtime_scene = { workspace = true, optional = true }
+
+[lints]
+workspace = true

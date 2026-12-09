@@ -1,0 +1,21 @@
+[package]
+name = "pragma_runtime_test"
+description = "The pragma runtime test harness: headless deterministic frames, scripted input, fault injection, state hashes"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+keywords.workspace = true
+categories.workspace = true
+# Unpublished until the API review (DECISIONS.md #4).
+publish = false
+
+[dependencies]
+pragma_runtime_app = { workspace = true }
+pragma_runtime_transform = { workspace = true }
+pragma_runtime_scene = { workspace = true }
+
+[lints]
+workspace = true
