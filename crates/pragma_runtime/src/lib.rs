@@ -13,8 +13,8 @@
 //! | `scene` | ✅ | `pragma_runtime_scene`: scenes, prefabs, snapshots (implies `transform`) | `scene` |
 //!
 //! The runtime is the layer that turns pragma components into an engine. The modules that
-//! integrate the platform, input, assets, the renderer, physics, audio and the UI are separate
-//! crates (`pragma_runtime_<component>`, roadmap M6–M7).
+//! integrate the platform, input, assets, the renderer, physics, audio and the UI live in
+//! pragma.engine (`pragma_engine_<component>`, DECISIONS #36).
 //!
 //! ```
 //! use pragma_runtime::RuntimeError;
