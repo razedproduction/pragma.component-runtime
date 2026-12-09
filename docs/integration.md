@@ -54,7 +54,7 @@ All four are additive (minor releases of pragma_ecs 1.x). Tracked in §4.
 | # | Component | Requirement | Why | Blocks |
 |---|---|---|---|---|
 | P1 | physics (`pragma_physics_graph`) | External stepping: the host runs exactly one step per call with a given `dt` and step index, with the accumulator of physics §3.3 off | One accumulator per app (DECISIONS #12) | M7 |
-| P2 | physics | An origin shift command applied at a step boundary, deterministic | Floating origin (architecture §8) | M7 (large worlds only) |
+| P2 | physics | `shift_origin` (already planned, physics #18, M5) as a command applied at a step boundary, deterministic, shifting all world-space state | Floating origin (architecture §8) | M7 (large worlds only) |
 | R1 | renderer | Already planned: `SceneCommands`, `Send` renderer, `FrameReport`, `recover` (renderer §3, §12). The floating origin maps to the renderer's `f64` origin (renderer §6.1), so no shift command is needed | — | — |
 | A1 | audio | Already planned: `AudioCommands`, listener pose, device recovery | — | — |
 | U1 | UI | Already planned: `UiInput` as data, `UiOutput`, reports (UI §3) | — | — |
@@ -79,6 +79,7 @@ runtime, which is why each lives in its own crate.
 | E3 | [pragma.component-ecs#16](https://github.com/razedproduction/pragma.component-ecs/issues/16) | open |
 | E4 | [pragma.component-ecs#17](https://github.com/razedproduction/pragma.component-ecs/issues/17) | open |
 | C1 | [pragma.core#26](https://github.com/razedproduction/pragma.core/issues/26) | open |
-| P1, P2 | not filed: issues are disabled in pragma.component-physics | — |
+| P1 | [pragma.component-physics#3](https://github.com/razedproduction/pragma.component-physics/issues/3) | open |
+| P2 | [pragma.component-physics#4](https://github.com/razedproduction/pragma.component-physics/issues/4) | open; physics already plans `shift_origin` (physics #18, M5) |
 | PL1 | [pragma.component-platform#1](https://github.com/razedproduction/pragma.component-platform/issues/1) | open |
 | AS1 | [pragma.component-assets#1](https://github.com/razedproduction/pragma.component-assets/issues/1) | open |
