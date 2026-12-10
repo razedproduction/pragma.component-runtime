@@ -24,6 +24,7 @@ pragma_runtime           = 4   # facade: re-exports, features; a prelude from M1
 # The `unsafe` budget: the exact number of occurrences of the keyword in a file's code and the
 # decisions that allowed them. Growth only with a new entry in DECISIONS.md.
 [unsafe_budget]
+"crates/pragma_runtime_app/tests/alloc.rs" = { count = 7, decisions = [42] }
 
 # Deliberately accepted exceptions to the "no C/C++" rule.
 [purity.accepted]
