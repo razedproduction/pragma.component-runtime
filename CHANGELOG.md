@@ -41,8 +41,8 @@ The format is [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versioni
 
 ### Changed
 
-- `pragma_ecs` comes from the merge commit of E1 (`4d7ea5e`) until 1.1.0 is published; one git
-  source is allowed in `deny.toml` (DECISIONS #37).
+- `pragma_ecs` comes from its 1.1.0 release commit (`f182ca3`, with E1) until 1.1.0 is on
+  crates.io; one git source is allowed in `deny.toml` (DECISIONS #37, #45).
 
 - The render stage is a list of render tasks, not a schedule: it never reads the world, which
   is what pipelined frames need (#11, #14).

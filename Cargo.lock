@@ -610,8 +610,8 @@ dependencies = [
 
 [[package]]
 name = "pragma_ecs"
-version = "1.0.2"
-source = "git+https://github.com/razedproduction/pragma.component-ecs?rev=4d7ea5ee0dee5192d778906fd04111416960b515#4d7ea5ee0dee5192d778906fd04111416960b515"
+version = "1.1.0"
+source = "git+https://github.com/razedproduction/pragma.component-ecs?rev=f182ca314148e4e8c62be273f16e834a255bc984#f182ca314148e4e8c62be273f16e834a255bc984"
 dependencies = [
  "pragma_core",
  "thiserror",
