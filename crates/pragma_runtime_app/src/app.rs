@@ -1,21 +1,23 @@
 //! `App` and `AppBuilder` (DECISIONS #2, #9, #10).
 
 use std::fmt;
+use std::time::Duration;
 
 use crate::config::AppConfig;
+use crate::core::pragma_core::base::Tick;
 use crate::core::pragma_core::jobs::ThreadPool;
 use crate::core::pragma_core::tasks::Executor;
-use crate::core::pragma_ecs::World;
+use crate::core::pragma_ecs::{EventCursor, Events, Res, Schedule, World};
 use crate::core::{
-    BuildCx, Callback, Criticality, Lifecycle, Module, ModuleId, ModuleState, PerPhase, Registered,
-    Registry, RenderInput, RenderTaskEntry, RuntimeError, StepEntry, SystemTable, call_module,
-    pragma_ecs::Schedule, validate_name,
+    AppExit, AsyncResults, BuildCx, Callback, Criticality, FaultRecord, FixedTime, FrameTime,
+    Lifecycle, Module, ModuleId, ModuleState, PerPhase, Registered, Registry, RenderInput,
+    RenderTaskEntry, ReportTotals, RuntimeError, RuntimeReport, StepEntry, SystemTable,
+    TimeControl, call_module, validate_name,
 };
+use crate::fixed::FixedStep;
 use crate::graph::{ModuleNode, module_order};
 
 /// A module of a built app with what the app tracks about it.
-// `criticality` is read by `start` (the next step of M1).
-#[allow(dead_code)]
 pub(crate) struct ModuleSlot {
     pub(crate) module: Box<dyn Module>,
     pub(crate) name: &'static str,
@@ -242,6 +244,29 @@ impl AppBuilder {
             ..
         } = registry.build()?;
 
+        // The runtime's resources; modules may have inserted their own values at build.
+        let fixed = FixedStep::new(*config.time())?;
+        let report = RuntimeReport::new(slots.iter().map(|m| (m.name, m.state)))?;
+        world.insert_resource(report.clone());
+        world.insert_resource(FrameTime::default());
+        world.insert_resource(FixedTime::new(config.time().fixed_dt()));
+        if !world.contains_resource::<TimeControl>() {
+            world.insert_resource(TimeControl::default());
+        }
+        if !world.contains_resource::<AsyncResults>() {
+            world.insert_resource(AsyncResults::default());
+        }
+        if !world.contains_resource::<Events<AppExit>>() {
+            world.insert_resource(Events::<AppExit>::new());
+        }
+        let mut module_faults = Vec::new();
+        module_faults
+            .try_reserve(slots.len())
+            .map_err(|_| RuntimeError::OutOfMemory {
+                what: "the runtime report",
+            })?;
+        module_faults.resize(slots.len(), 0);
+
         Ok(App {
             modules: slots,
             schedules,
@@ -249,6 +274,17 @@ impl AppBuilder {
             render_tasks,
             render_input,
             systems,
+            fixed,
+            report,
+            totals: ReportTotals::default(),
+            module_faults,
+            lifecycle_faults: Vec::new(),
+            report_start_faults: false,
+            frame: Tick::ZERO,
+            last_now: Duration::ZERO,
+            elapsed: Duration::ZERO,
+            exit_cursor: EventCursor::default(),
+            exit_requested: false,
             lifecycle: Lifecycle::Built,
             config,
             world,
@@ -261,7 +297,10 @@ impl AppBuilder {
 /// The engine: the one owner of the thread pool, the executor, the `World` and the modules
 /// (DECISIONS #2, #7, #9).
 ///
-/// Built by an [`AppBuilder`], which validates the module graph and every phase schedule.
+/// Built by an [`AppBuilder`], which validates the module graph and every phase schedule;
+/// [`start`](Self::start) starts the modules, [`frame`](Self::frame) runs one frame from a
+/// [`FrameInput`](crate::core::FrameInput), [`stop`](Self::stop) stops the modules in reverse
+/// order (also on drop). [`run`](Self::run) does all three with a [`Runner`](crate::Runner).
 ///
 /// ```
 /// use pragma_runtime_app::{App, AppConfig};
@@ -271,8 +310,6 @@ impl AppBuilder {
 /// assert_eq!(app.pool().workers(), 1);
 /// # Ok::<(), pragma_runtime_app::core::RuntimeError>(())
 /// ```
-// The schedules, steps and render tasks are run by the frame loop (the next step of M1).
-#[allow(dead_code)]
 pub struct App {
     // Fields drop in declaration order: the modules, schedules, steps and render tasks, then the
     // world, the executor, and the pool last (pragma_core's shutdown order).
@@ -282,11 +319,35 @@ pub struct App {
     pub(crate) render_tasks: Vec<RenderTaskEntry>,
     pub(crate) render_input: RenderInput,
     pub(crate) systems: SystemTable,
+    pub(crate) fixed: FixedStep,
+    /// The report being written; swapped with the world's at the end of every frame.
+    pub(crate) report: RuntimeReport,
+    pub(crate) totals: ReportTotals,
+    pub(crate) module_faults: Vec<u64>,
+    /// Faults of `start` and `stop`, kept for the app's owner.
+    pub(crate) lifecycle_faults: Vec<FaultRecord>,
+    /// Whether the next frame's report starts with the faults of `start`.
+    pub(crate) report_start_faults: bool,
+    pub(crate) frame: Tick,
+    pub(crate) last_now: Duration,
+    pub(crate) elapsed: Duration,
+    pub(crate) exit_cursor: EventCursor<AppExit>,
+    pub(crate) exit_requested: bool,
     pub(crate) lifecycle: Lifecycle,
     pub(crate) config: AppConfig,
     pub(crate) world: World,
     pub(crate) executor: Executor,
     pub(crate) pool: ThreadPool,
+}
+
+impl Drop for App {
+    /// A running app is stopped in order (DECISIONS #10): every started module's `stop` runs in
+    /// reverse order.
+    fn drop(&mut self) {
+        if self.lifecycle == Lifecycle::Running {
+            let _ = self.stop();
+        }
+    }
 }
 
 impl fmt::Debug for App {
@@ -440,6 +501,63 @@ impl App {
     #[must_use]
     pub fn pool(&self) -> &ThreadPool {
         &self.pool
+    }
+
+    /// The report of the last frame (a world resource); `None` only if a system removed it.
+    ///
+    /// ```
+    /// # use pragma_runtime_app::{App, AppConfig, HeadlessRunner};
+    /// let mut app = App::builder(AppConfig::default().with_workers(1))?.build()?;
+    /// app.run(HeadlessRunner::frames(3))?;
+    /// assert_eq!(app.report().map(|r| r.totals.frames), Some(3));
+    /// # Ok::<(), pragma_runtime_app::core::RuntimeError>(())
+    /// ```
+    #[must_use]
+    pub fn report(&self) -> Option<Res<'_, RuntimeReport>> {
+        self.world.resource::<RuntimeReport>()
+    }
+
+    /// The faults of module callbacks at `start` and `stop` that did not stop the app (an
+    /// optional module that failed to start, a `stop` that failed), in the order they happened.
+    /// Faults at `start` also open the first frame's report.
+    ///
+    /// ```
+    /// # use pragma_runtime_app::{App, AppConfig};
+    /// let app = App::builder(AppConfig::default().with_workers(1))?.build()?;
+    /// assert!(app.lifecycle_faults().is_empty());
+    /// # Ok::<(), pragma_runtime_app::core::RuntimeError>(())
+    /// ```
+    #[must_use]
+    pub fn lifecycle_faults(&self) -> &[FaultRecord] {
+        &self.lifecycle_faults
+    }
+
+    /// Whether the app was asked to end: by an [`AppExit`] event or a
+    /// [`ControlEvent::Exit`](crate::core::ControlEvent::Exit). Runners stop on it.
+    ///
+    /// ```
+    /// # use pragma_runtime_app::{App, AppConfig};
+    /// let mut app = App::builder(AppConfig::default().with_workers(1))?.build()?;
+    /// assert!(!app.exit_requested());
+    /// app.request_exit();
+    /// assert!(app.exit_requested());
+    /// # Ok::<(), pragma_runtime_app::core::RuntimeError>(())
+    /// ```
+    #[must_use]
+    pub fn exit_requested(&self) -> bool {
+        self.exit_requested
+    }
+
+    /// Asks the app to end (as [`AppExit`] does from a system).
+    ///
+    /// ```
+    /// # use pragma_runtime_app::{App, AppConfig};
+    /// let mut app = App::builder(AppConfig::default().with_workers(1))?.build()?;
+    /// app.request_exit();
+    /// # Ok::<(), pragma_runtime_app::core::RuntimeError>(())
+    /// ```
+    pub fn request_exit(&mut self) {
+        self.exit_requested = true;
     }
 
     /// The engine's async executor.
