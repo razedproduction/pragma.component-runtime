@@ -1,5 +1,5 @@
 //! The fixed-step accumulator against an exact rational oracle, for every overrun policy
-//! (DECISIONS #12, #40; roadmap M1).
+//! (DECISIONS #12, #39; roadmap M1).
 //!
 //! The oracle keeps time as exact rationals of seconds (numerator in nanoseconds over 10^9,
 //! with the slowdown as an exact fraction), runs the fixed steps by repeated subtraction, and

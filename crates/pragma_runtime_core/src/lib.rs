@@ -14,6 +14,10 @@
 //! - **Time** (DECISIONS #12, #13): [`Clock`], [`SystemClock`], [`ManualClock`]; the resources
 //!   [`FrameTime`], [`FixedTime`] and [`TimeControl`]; [`TimeConfig`] with the
 //!   [`OverrunPolicy`].
+//! - **Frame input** (DECISIONS #28): [`FrameInput`] with [`ControlEvent`]s and
+//!   [`AsyncResult`]s by [`RequestId`]; the [`AsyncResults`] resource; the [`AppExit`] event.
+//! - **Reports** (DECISIONS #30): [`RuntimeReport`] with [`FaultRecord`]s and a
+//!   [`ModuleReport`] per module.
 //! - **Errors**: [`RuntimeError`].
 //!
 //! ```
@@ -46,20 +50,24 @@
 
 mod context;
 mod error;
+mod input;
 mod module;
 mod phase;
 mod registry;
+mod report;
 mod stage;
 mod time;
 
 pub use context::{BuildCx, StartCx, StopCx, SystemOrder, validate_name};
 pub use error::{Callback, Lifecycle, RuntimeError};
+pub use input::{AppExit, AsyncResult, AsyncResults, ControlEvent, FrameInput, RequestId};
 pub use module::{
     Criticality, Dependency, DependencyKind, Module, ModuleId, ModuleState, call_module,
     panic_message,
 };
 pub use phase::{PerPhase, Phase};
 pub use registry::{Registered, Registry, RenderTaskEntry, StepEntry, SystemTable};
+pub use report::{FaultRecord, FaultUnit, ModuleReport, ReportTotals, RuntimeReport};
 pub use stage::{ExclusiveStep, RenderInput, RenderOutcome, RenderTask};
 pub use time::{
     Clock, FixedTime, FrameTime, ManualClock, OverrunPolicy, SystemClock, TimeConfig, TimeControl,
