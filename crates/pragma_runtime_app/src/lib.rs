@@ -26,10 +26,12 @@
 
 mod app;
 mod config;
+mod fixed;
 pub mod graph;
 
 pub use app::{App, AppBuilder};
 pub use config::AppConfig;
+pub use fixed::{FixedStep, StepPlan};
 
 /// The runtime core: the module contract, errors, phases (`pragma_runtime_core`).
 pub use pragma_runtime_core as core;

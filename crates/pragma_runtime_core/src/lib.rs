@@ -11,6 +11,9 @@
 //!   ([`ExclusiveStep`], DECISIONS #33) and the render stage ([`RenderTask`], [`RenderInput`]).
 //! - **The registry** the contexts fill and the app consumes ([`Registry`], [`Registered`],
 //!   [`SystemTable`]).
+//! - **Time** (DECISIONS #12, #13): [`Clock`], [`SystemClock`], [`ManualClock`]; the resources
+//!   [`FrameTime`], [`FixedTime`] and [`TimeControl`]; [`TimeConfig`] with the
+//!   [`OverrunPolicy`].
 //! - **Errors**: [`RuntimeError`].
 //!
 //! ```
@@ -47,6 +50,7 @@ mod module;
 mod phase;
 mod registry;
 mod stage;
+mod time;
 
 pub use context::{BuildCx, StartCx, StopCx, SystemOrder, validate_name};
 pub use error::{Callback, Lifecycle, RuntimeError};
@@ -57,6 +61,9 @@ pub use module::{
 pub use phase::{PerPhase, Phase};
 pub use registry::{Registered, Registry, RenderTaskEntry, StepEntry, SystemTable};
 pub use stage::{ExclusiveStep, RenderInput, RenderOutcome, RenderTask};
+pub use time::{
+    Clock, FixedTime, FrameTime, ManualClock, OverrunPolicy, SystemClock, TimeConfig, TimeControl,
+};
 
 /// The `pragma_core` this crate is built with. Naming it through this re-export keeps the
 /// version equal to the one the runtime uses (DECISIONS.md #2).

@@ -1,5 +1,6 @@
 //! The configuration of an app.
 
+use crate::core::TimeConfig;
 use crate::core::pragma_core::jobs::PoolConfig;
 use crate::core::pragma_core::tasks::AsyncConfig;
 
@@ -18,6 +19,7 @@ use crate::core::pragma_core::tasks::AsyncConfig;
 pub struct AppConfig {
     pool: PoolConfig,
     executor: AsyncConfig,
+    time: TimeConfig,
 }
 
 impl AppConfig {
@@ -60,6 +62,33 @@ impl AppConfig {
     pub fn with_executor(mut self, executor: AsyncConfig) -> Self {
         self.executor = executor;
         self
+    }
+
+    /// The time settings: the fixed step, its overrun policy, `max_delta` (DECISIONS #12, #13).
+    ///
+    /// ```
+    /// use std::time::Duration;
+    /// use pragma_runtime_app::AppConfig;
+    /// use pragma_runtime_app::core::TimeConfig;
+    ///
+    /// let config = AppConfig::default()
+    ///     .with_time(TimeConfig::default().with_fixed_dt(Duration::from_millis(10)));
+    /// assert_eq!(config.time().fixed_dt(), Duration::from_millis(10));
+    /// ```
+    #[must_use]
+    pub fn with_time(mut self, time: TimeConfig) -> Self {
+        self.time = time;
+        self
+    }
+
+    /// The time settings.
+    ///
+    /// ```
+    /// assert_eq!(pragma_runtime_app::AppConfig::default().time().max_steps_per_frame(), 4);
+    /// ```
+    #[must_use]
+    pub fn time(&self) -> &TimeConfig {
+        &self.time
     }
 
     /// The pool configuration.

@@ -202,7 +202,7 @@ pub enum ModuleState {
     /// Started: its systems, exclusive steps and render tasks run.
     Running,
     /// An optional module whose `start` failed: it was not started, its exclusive steps and
-    /// render tasks are skipped, and `stop` is not called (DECISIONS #39).
+    /// render tasks are skipped, and `stop` is not called (DECISIONS #40).
     Failed,
     /// Stopped.
     Stopped,
