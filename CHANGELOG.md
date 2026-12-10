@@ -4,6 +4,10 @@ The format is [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versioni
 
 ## [Unreleased]
 
+## [0.1.0] - 2026-12-10
+
+M1, the loop: the first item (E0) of the editor slice.
+
 ### Added
 
 - **M1, the loop.** `pragma_runtime_core`: the `Module` trait with `Dependency`, `Criticality`,
