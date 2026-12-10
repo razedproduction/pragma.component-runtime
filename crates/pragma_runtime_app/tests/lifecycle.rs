@@ -273,3 +273,11 @@ fn dropping_a_running_app_stops_it_and_run_stops_too() {
     assert_eq!(log.last().map(String::as_str), Some("stop a"));
     assert_eq!(app.lifecycle(), Lifecycle::Stopped);
 }
+
+/// The app can be moved to the thread that runs it (a runner, a server's loop).
+#[test]
+fn the_app_is_send() {
+    fn assert_send<T: Send>() {}
+    assert_send::<App>();
+    assert_send::<pragma_runtime_app::AppBuilder>();
+}
