@@ -26,8 +26,7 @@ Legend: ✅ done · 🚧 in progress · 📋 planned
 | M9 | 1.0.0 | Stable API, publication | 📋 |
 
 Milestones also depend on other repositories (DECISIONS #35, [integration.md](integration.md)):
-M1 needs pragma_ecs E1 (event update control; in pragma_ecs 1.1.0, used from git until it is on crates.io,
-DECISIONS #37, #45); M2 and M3 want E2 (per-system enable flag, with a
+M1 needs pragma_ecs E1 (event update control; in pragma_ecs 1.1.0, DECISIONS #46); M2 and M3 want E2 (per-system enable flag, with a
 documented fallback) and E3/E4; the integration modules in pragma.engine need pragma.component-platform, -input and -assets
 (PL1, AS1), renderer M1–M3, physics M3 plus external stepping (P1), audio M3 and UI M1–M5, and use
 the components' own ECS bridges where they exist (renderer M7, UI M8, audio M8). Whatever the runtime needs is added in the other repository first.
@@ -41,7 +40,7 @@ the components' own ECS bridges where they exist (renderer M7, UI M8, audio M8).
       `_test` (3); the `pragma_runtime` facade with the features `transform`, `scene` (4)
 - [x] `deny.toml`, `layers.toml`, `tools/audit_workspace.py` (from pragma.component-ui)
 - [x] CI: Windows + Linux, fmt, clippy, test, doc, each feature, MSRV, deny, audit
-- [x] `RuntimeError`, depending on `pragma_core` 1.1 and `pragma_ecs` 1.0
+- [x] `RuntimeError`, depending on `pragma_core` 1.1 and `pragma_ecs` 1.0 (1.1 from M1)
 - [x] Docs: README, architecture (the design), fault tolerance (the contract), integration
       (contracts and upstream requirements), performance targets, roadmap, DECISIONS #1–#35,
       CONTRIBUTING, CHANGELOG, SECURITY
@@ -51,8 +50,7 @@ the components' own ECS bridges where they exist (renderer M7, UI M8, audio M8).
 
 ## M1 — The loop (0.1.0)
 
-Prerequisite: pragma_ecs E1 (integration.md §2.1) — released in pragma_ecs 1.1.0 (`f182ca3`),
-used from git until 1.1.0 is on crates.io (DECISIONS #37, #45).
+Prerequisite: pragma_ecs E1 (integration.md §2.1) — in pragma_ecs 1.1.0 (DECISIONS #46).
 
 - [x] `Module` trait and the concrete context types in the core crate (DECISIONS #9);
       `Dependency`, `Criticality`; panics in module callbacks caught
@@ -77,7 +75,7 @@ used from git until 1.1.0 is on crates.io (DECISIONS #37, #45).
 **Done when:** `runtime_sim --verify 1,2,4` passes in CI; a warm frame allocates nothing; the
 module graph rejects every malformed configuration with the right typed error.
 
-What was built and decided on the way: DECISIONS #37–#45. An optional module whose `start`
+What was built and decided on the way: DECISIONS #37–#46. An optional module whose `start`
 fails is left out but its systems keep running until M2's quarantine (#40); faults inside a frame
 are recorded in the report, not returned (#41). Measured: 2.4 µs per frame with every phase, 0.3
 µs per extra fixed step (`docs/performance.md` §4).

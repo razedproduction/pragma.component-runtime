@@ -49,6 +49,3 @@ deny = [
 [sources]
 unknown-registry = "deny"
 unknown-git = "deny"
-# pragma_ecs from the merge of E1 (pragma.component-ecs#14, PR #18) until 1.1.0 is on crates.io
-# (DECISIONS.md #37); removed when the workspace returns to `pragma_ecs = "1.1"`.
-allow-git = ["https://github.com/razedproduction/pragma.component-ecs"]
