@@ -186,6 +186,40 @@ pub enum Criticality {
     Optional,
 }
 
+/// Where a module is in its lifecycle (DECISIONS #10).
+///
+/// ```
+/// use pragma_runtime_core::ModuleState;
+///
+/// assert!(ModuleState::Running.is_running());
+/// assert!(!ModuleState::Failed.is_running());
+/// ```
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[non_exhaustive]
+pub enum ModuleState {
+    /// Built; not started yet.
+    Built,
+    /// Started: its systems, exclusive steps and render tasks run.
+    Running,
+    /// An optional module whose `start` failed: it was not started, its exclusive steps and
+    /// render tasks are skipped, and `stop` is not called (DECISIONS #39).
+    Failed,
+    /// Stopped.
+    Stopped,
+}
+
+impl ModuleState {
+    /// Whether the module was started and not stopped.
+    ///
+    /// ```
+    /// assert!(!pragma_runtime_core::ModuleState::Built.is_running());
+    /// ```
+    #[must_use]
+    pub const fn is_running(self) -> bool {
+        matches!(self, Self::Running)
+    }
+}
+
 /// Whether a dependency must be present.
 ///
 /// ```

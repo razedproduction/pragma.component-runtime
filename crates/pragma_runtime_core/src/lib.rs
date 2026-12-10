@@ -51,7 +51,8 @@ mod stage;
 pub use context::{BuildCx, StartCx, StopCx, SystemOrder, validate_name};
 pub use error::{Callback, Lifecycle, RuntimeError};
 pub use module::{
-    Criticality, Dependency, DependencyKind, Module, ModuleId, call_module, panic_message,
+    Criticality, Dependency, DependencyKind, Module, ModuleId, ModuleState, call_module,
+    panic_message,
 };
 pub use phase::{PerPhase, Phase};
 pub use registry::{Registered, Registry, RenderTaskEntry, StepEntry, SystemTable};

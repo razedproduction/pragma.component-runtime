@@ -32,6 +32,10 @@ pragma_ecs = { git = "https://github.com/razedproduction/pragma.component-ecs", 
 # the tree with the milestone that uses them (DECISIONS.md #5, #22, #27).
 thiserror = "2.0.21"
 
+# Dev / verification (never in users' binaries; deny.toml excludes dev dependencies).
+proptest = "1.12.0"
+criterion = "0.8.2"
+
 [workspace.lints.rust]
 missing_docs = "warn"
 missing_debug_implementations = "warn"
