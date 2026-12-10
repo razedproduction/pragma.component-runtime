@@ -19,7 +19,7 @@ pragma_runtime_app = { path = "crates/pragma_runtime_app", version = "=0.0.1" }
 pragma_runtime_transform = { path = "crates/pragma_runtime_transform", version = "=0.0.1" }
 pragma_runtime_scene = { path = "crates/pragma_runtime_scene", version = "=0.0.1" }
 pragma_runtime_test = { path = "crates/pragma_runtime_test", version = "=0.0.1" }
-pragma_runtime = { path = "crates/pragma_runtime", version = "=0.0.1" }
+pragma_runtime = { path = "crates/pragma_runtime", version = "=0.0.1", default-features = false }
 
 # The scheduler every pragma component runs on, and the ECS that holds the engine's state
 # (DECISIONS.md #2, #7). The runtime is the one place in the ecosystem that creates the pool.

@@ -10,7 +10,7 @@ authors.workspace = true
 repository.workspace = true
 
 [dependencies]
-pragma_runtime = { workspace = true, default-features = false }
+pragma_runtime = { workspace = true }
 thiserror = { workspace = true }
 
 [lints]

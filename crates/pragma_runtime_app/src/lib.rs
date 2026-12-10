@@ -5,6 +5,17 @@
 //! once ([`graph::module_order`]: names, duplicates, missing dependencies, cycles) and builds
 //! every module and every phase schedule (`docs/architecture.md` §3, §5).
 //!
+//! - **Lifecycle** (DECISIONS #10, #40): [`App::start`], [`App::stop`] (also on drop).
+//! - **The frame** (DECISIONS #11, #33, #34, #41): [`App::frame`] applies a
+//!   [`FrameInput`](core::FrameInput), runs `First`, `PreUpdate`, `FixedUpdate` 0..k times,
+//!   `Update`, `PostUpdate`, `Extract` (each followed by its exclusive steps), the render stage
+//!   and `Last`, updates every event type once and writes the
+//!   [`RuntimeReport`](core::RuntimeReport). A warm frame allocates nothing.
+//! - **Time** (DECISIONS #12, #13, #39): the one accumulator, [`FixedStep`].
+//! - **Runners** (DECISIONS #36): the [`Runner`] hook and [`HeadlessRunner`]; [`App::run`].
+//!
+//! The supervisor (quarantine, recovery, hangs, crash reports) is M2.
+//!
 //! ```
 //! use pragma_runtime_app::{App, AppConfig};
 //! use pragma_runtime_app::core::{BuildCx, Module, Phase, RuntimeError};

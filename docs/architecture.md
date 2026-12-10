@@ -1,7 +1,11 @@
 # Architecture
 
-Status: **design** (M0). Nothing below is implemented yet except the crate layout and
-`RuntimeError`; each section names the milestone that implements it (`docs/roadmap.md`). The
+Status: **M1 implemented.** §3 (modules, the graph, the lifecycle without quarantine), §5 (the
+frame, sequential render stage, events once per frame), §6 (time), §7 (fixed step; the
+`Interpolate` flag is M3), the `FrameInput` part of §13, the headless runner and the runner hook
+of §14 and the `RuntimeReport` skeleton of §15 are built, with what M1 decided in DECISIONS
+#37–#43; the rest is design. Each section names the milestone that implements it
+(`docs/roadmap.md`). The
 reasons are in `DECISIONS.md`, the fault model in [fault-tolerance.md](fault-tolerance.md), what
 the runtime needs from other components in [integration.md](integration.md). API sketches are
 illustrative: names and signatures are settled in the milestone that implements them and

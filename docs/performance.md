@@ -1,8 +1,8 @@
 # Performance
 
-Status: **design** (M0). The targets below are what each milestone measures and the bench gate
-(M8) then guards. They are design targets, not measurements; every number that lands here
-later comes with its machine, command and A/B rounds, as in pragma.core's `docs/perf.md`.
+Status: **M1.** The targets below are what each milestone measures and the bench gate (M8) then
+guards. Every measured number comes with its machine and command (§4), as in pragma.core's
+`docs/perf.md`.
 
 ## 1. Principles
 
@@ -41,3 +41,25 @@ later comes with its machine, command and A/B rounds, as in pragma.core's `docs/
 - **Allocation counting**: a counting global allocator in a test (as pragma.core `tests/alloc.rs`)
   over a warm window of frames, with and without a `tracing` subscriber.
 - Numbers are reported with the machine (CPU, cores, OS), the command and min…max across rounds.
+
+## 4. Measurements
+
+### M1 (2026-12-10)
+
+Machine: Intel Xeon @ 2.10 GHz, 4 vCPUs (a cloud container), Linux, toolchain 1.99.0, release
+with the workspace's bench profile. Command: `cargo bench -p pragma_runtime_app --bench frame`
+(criterion, the interval is criterion's 95 % confidence interval).
+
+| Measurement | Result | Target |
+|---|---|---|
+| App without modules, 0 fixed steps (every phase empty, skipped) | 0.68–0.70 µs | — |
+| A no-op system in every phase and one exclusive step, 0 fixed steps, 1 worker | 2.39–2.48 µs | ≤ 40 µs |
+| The same on 3 workers (cores − 1; no 8-core machine was available) | 2.35–2.44 µs | ≤ 20 µs on 8 cores |
+| The same with 1 fixed step / 4 fixed steps, 1 worker | 2.63–2.68 µs / 3.66–3.75 µs | — |
+| Each additional fixed step of a no-op `FixedUpdate` ((4 steps − 0 steps) / 4) | ≈ 0.32 µs | ≤ 3 µs |
+| Heap allocations in a warm frame (`tests/alloc.rs`, 500 frames, 1 and 4 workers, debug and release) | 0 | 0 |
+
+`runtime_sim` (release, same machine, `runtime_sim --verify 1,2,4`): 100 000 bodies ≈ 4.1–4.3
+ms per frame on 1, 2 and 4 workers — the slice's sequential systems (the wall bounce that sends
+events, the census, the world hash over every body) dominate, so it is a determinism scenario,
+not a scaling benchmark.

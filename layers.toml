@@ -28,4 +28,5 @@ runtime_sim              = 6   # headless vertical slice with golden hashes (exa
 
 # Deliberately accepted exceptions to the "no C/C++" rule.
 [purity.accepted]
+alloca = "via criterion, a dev dependency of the pragma_runtime_app benches only (pragma.core DECISIONS #17, pragma_ecs DECISIONS #16); never reaches users' binaries (DECISIONS.md #44)"
 generator = "via pragma_core -> pragma_sync -> loom, only under cfg(loom) (pragma.core DECISIONS #7, #12); never reaches users' binaries (DECISIONS.md #5)"
