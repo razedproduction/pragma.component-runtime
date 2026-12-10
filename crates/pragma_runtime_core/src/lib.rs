@@ -1,30 +1,61 @@
 //! The foundation of the pragma runtime.
 //!
-//! **Status: M0, repository foundation.** This crate holds the runtime's error type; the design
-//! of everything below is in `docs/architecture.md` and lands milestone by milestone
-//! (`docs/roadmap.md`).
+//! **Status: M1, the loop.** This crate holds what modules and the app share, so that a module
+//! depends on this crate alone (`docs/architecture.md` §2, DECISIONS #9):
 //!
-//! What this crate will own (roadmap M1, M2, M5):
+//! - **The module contract**: the [`Module`] trait, [`Dependency`], [`Criticality`], and the
+//!   concrete context types [`BuildCx`], [`StartCx`], [`StopCx`] that the app fills. Registering
+//!   a system is generic over `pragma_ecs::IntoSystem`, which a trait object cannot offer, so
+//!   the contexts are structs. Panics in callbacks are caught by [`call_module`].
+//! - **Phases**: the fixed list [`Phase`] (DECISIONS #11), [`PerPhase`]; exclusive steps
+//!   ([`ExclusiveStep`], DECISIONS #33) and the render stage ([`RenderTask`], [`RenderInput`]).
+//! - **The registry** the contexts fill and the app consumes ([`Registry`], [`Registered`],
+//!   [`SystemTable`]).
+//! - **Errors**: [`RuntimeError`].
 //!
-//! - **The module contract**: the `Module` trait and the context types (`BuildCx`, `StartCx`,
-//!   `StopCx`) the app fills, so a module depends on this crate alone
-//!   (`docs/architecture.md` §2–§3, DECISIONS.md #9).
-//! - **Time**: the `Clock` trait with a system and a manual clock, `FrameTime` (real, virtual,
-//!   fixed), so that systems read time from a resource and never from the OS
-//!   (`docs/architecture.md` §6, DECISIONS.md #13).
-//! - **Frame input**: `FrameInput`, everything that enters a frame from outside (time, platform
-//!   and input events, async results) as plain data, the unit of record and replay (§13).
-//! - **Reports and faults**: `RuntimeReport`, `Fault`, `Health`, `Degradation` and warning codes
-//!   with stable numbers, shared by the app, the supervisor and the integration modules
-//!   (`docs/fault-tolerance.md`).
-//! - **Settings**: the typed settings model (§12) that modules declare and the app layers.
+//! ```
+//! use pragma_runtime_core::pragma_ecs::{EcsError, ResMut};
+//! use pragma_runtime_core::{BuildCx, Module, Phase, RuntimeError};
+//!
+//! struct Frames(u64);
+//!
+//! /// Counts frames: a module with one resource and one system.
+//! struct FrameCounter;
+//!
+//! impl Module for FrameCounter {
+//!     fn name(&self) -> &'static str {
+//!         "game.frames"
+//!     }
+//!     fn build(&mut self, cx: &mut BuildCx<'_>) -> Result<(), RuntimeError> {
+//!         cx.world().insert_resource(Frames(0));
+//!         cx.add_system(Phase::Last, "count", |mut frames: ResMut<Frames>| -> Result<(), EcsError> {
+//!             frames.0 += 1;
+//!             Ok(())
+//!         })?;
+//!         Ok(())
+//!     }
+//! }
+//! # let _ = FrameCounter;
+//! ```
 //!
 //! The crate re-exports the [`pragma_core`] and [`pragma_ecs`] it is built with.
 #![forbid(unsafe_code)]
 
+mod context;
 mod error;
+mod module;
+mod phase;
+mod registry;
+mod stage;
 
-pub use error::RuntimeError;
+pub use context::{BuildCx, StartCx, StopCx, SystemOrder, validate_name};
+pub use error::{Callback, Lifecycle, RuntimeError};
+pub use module::{
+    Criticality, Dependency, DependencyKind, Module, ModuleId, call_module, panic_message,
+};
+pub use phase::{PerPhase, Phase};
+pub use registry::{Registered, Registry, RenderTaskEntry, StepEntry, SystemTable};
+pub use stage::{ExclusiveStep, RenderInput, RenderOutcome, RenderTask};
 
 /// The `pragma_core` this crate is built with. Naming it through this re-export keeps the
 /// version equal to the one the runtime uses (DECISIONS.md #2).

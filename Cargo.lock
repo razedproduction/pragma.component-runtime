@@ -222,8 +222,7 @@ dependencies = [
 [[package]]
 name = "pragma_ecs"
 version = "1.0.2"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "aa1c3f8924d854860b78940b1ea7c1554ca5a7e02fb3c1625e79fb3fb21f901a"
+source = "git+https://github.com/razedproduction/pragma.component-ecs?rev=4d7ea5ee0dee5192d778906fd04111416960b515#4d7ea5ee0dee5192d778906fd04111416960b515"
 dependencies = [
  "pragma_core",
  "thiserror",

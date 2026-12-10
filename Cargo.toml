@@ -23,7 +23,10 @@ pragma_runtime_test = { path = "crates/pragma_runtime_test", version = "=0.0.1" 
 # The scheduler every pragma component runs on, and the ECS that holds the engine's state
 # (DECISIONS.md #2, #7). The runtime is the one place in the ecosystem that creates the pool.
 pragma_core = "1.1.0"
-pragma_ecs = "1.0.2"
+# Temporarily a git dependency on the E1 merge (DECISIONS.md #37) until pragma_ecs 1.1.0 is on
+# crates.io; then back to `pragma_ecs = "1.1"`.
+# The manifest at that revision still says 1.0.2 (the version is raised at the 1.1.0 release).
+pragma_ecs = { git = "https://github.com/razedproduction/pragma.component-ecs", rev = "4d7ea5ee0dee5192d778906fd04111416960b515", version = "1.0.2" }
 
 # External - pure Rust only (deny.toml). Serialization, math and the integrated components join
 # the tree with the milestone that uses them (DECISIONS.md #5, #22, #27).
