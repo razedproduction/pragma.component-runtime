@@ -10,8 +10,8 @@ env:
   RUSTFLAGS: -D warnings
   RUSTDOCFLAGS: -D warnings
 
-# M0: the checks every pragma repository runs on every PR. The determinism suite with golden hashes
-# (M1), fault-injection and soak tests (M2), fuzzing of the scene loader, semver-checks and the
+# The checks every pragma repository runs on every PR, and the determinism suite with golden hashes
+# (M1). Fault-injection and soak tests (M2), fuzzing of the scene loader, semver-checks and the
 # bench gate (M8) join in their milestones (docs/roadmap.md), as in pragma.core and pragma_ecs.
 jobs:
   check:
@@ -31,6 +31,23 @@ jobs:
       - run: cargo clippy --workspace --all-targets --all-features -- -D warnings
       - run: cargo test --workspace --all-features
       - run: cargo doc --workspace --no-deps --all-features
+
+  determinism:
+    name: runtime_sim --verify 1,2,4 (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - run: rustup show
+      - uses: Swatinem/rust-cache@v2
+      # Every scenario of the suite, 300 frames, on 1, 2 and 4 workers: the same hash after every
+      # frame, and the golden histories of examples/runtime_sim/golden.txt (DECISIONS #28, #43).
+      - run: cargo run --release -p runtime_sim -- --verify 1,2,4
+      - run: cargo run --release -p runtime_sim -- --verify 1,2,4 --frames 30
 
   features:
     name: Each feature of the facade

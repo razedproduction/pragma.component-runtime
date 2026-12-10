@@ -1,0 +1,16 @@
+# Golden history hashes of the runtime_sim determinism suite (DECISIONS #28, #43).
+# Regenerate with `cargo run --release -p runtime_sim -- --suite --frames N --bless`;
+# a change here means the simulation's behaviour changed: review it.
+# name entities frames history
+default 100000 30 384a6d5e7153fe12
+empty 0 30 46473da0cbf028c0
+odd-count 33333 30 14fca11f01149753
+single 1 30 7b2f3d0e72d35987
+slow-down 20000 30 8c5670c290d13129
+strict 20000 30 9e397642bdc42974
+default 100000 300 4e7cb5d5cfb21c6f
+empty 0 300 e43ca6e928978522
+odd-count 33333 300 1b1e6bcbbd3c64e9
+single 1 300 833e451683b0442c
+slow-down 20000 300 d72e88165d426c7b
+strict 20000 300 783dba2548f2056b

@@ -1,8 +1,8 @@
 //! A fast, fault-tolerant game runtime built on
 //! [`pragma_core`](https://docs.rs/pragma_core) and [`pragma_ecs`](https://docs.rs/pragma_ecs).
 //!
-//! **Status: M0, repository foundation.** This facade re-exports the runtime's crates behind
-//! features; `docs/architecture.md` in the repository describes the design and
+//! **Status: M1, the loop.** This facade re-exports the runtime's crates behind features, with a
+//! [`prelude`]; `docs/architecture.md` in the repository describes the design and
 //! `docs/roadmap.md` the order it lands in.
 //!
 //! | Feature | Default | Crate | Module |
@@ -17,16 +17,73 @@
 //! pragma.engine (`pragma_engine_<component>`, DECISIONS #36).
 //!
 //! ```
-//! use pragma_runtime::RuntimeError;
-//! use pragma_runtime::pragma_core::base::BaseError;
+//! use std::time::Duration;
+//! use pragma_runtime::prelude::*;
 //!
-//! let error = RuntimeError::from(BaseError::CapacityExhausted);
-//! assert!(!error.is_out_of_memory());
+//! struct Position(f32);
+//! struct Velocity(f32);
+//!
+//! struct Movement;
+//!
+//! impl Module for Movement {
+//!     fn name(&self) -> &'static str {
+//!         "game.movement"
+//!     }
+//!     fn build(&mut self, cx: &mut BuildCx<'_>) -> Result<(), RuntimeError> {
+//!         cx.add_system(
+//!             Phase::FixedUpdate,
+//!             "integrate",
+//!             |mut bodies: View<(&mut Position, &Velocity)>, fixed: Res<FixedTime>| -> Result<(), EcsError> {
+//!                 for (mut position, velocity) in bodies.iter_mut()? {
+//!                     position.0 += velocity.0 * fixed.dt_secs();
+//!                 }
+//!                 Ok(())
+//!             },
+//!         )?;
+//!         Ok(())
+//!     }
+//!     fn start(&mut self, cx: &mut StartCx<'_>) -> Result<(), RuntimeError> {
+//!         cx.world().spawn_bundle((Position(0.0), Velocity(1.0)))?;
+//!         Ok(())
+//!     }
+//! }
+//!
+//! let time = TimeConfig::default().with_fixed_dt(Duration::from_millis(10));
+//! let mut app = App::builder(AppConfig::default().with_workers(1).with_time(time))?
+//!     .module(Movement)?
+//!     .build()?;
+//! // One simulated second as fast as possible: 100 frames of 10 ms.
+//! app.run(HeadlessRunner::frames(100).with_fixed_delta(Duration::from_millis(10)))?;
+//! assert_eq!(app.report().map(|r| r.totals.fixed_steps), Some(100));
+//! # Ok::<(), RuntimeError>(())
 //! ```
 #![forbid(unsafe_code)]
 
 pub use pragma_runtime_app::core::{RuntimeError, pragma_core, pragma_ecs};
 pub use pragma_runtime_app::{self as app, core};
+
+/// The items most games and modules use, in one import.
+///
+/// ```
+/// use pragma_runtime::prelude::*;
+///
+/// let app = App::builder(AppConfig::default().with_workers(1))?.build()?;
+/// assert_eq!(app.lifecycle(), Lifecycle::Built);
+/// # Ok::<(), RuntimeError>(())
+/// ```
+pub mod prelude {
+    pub use pragma_runtime_app::core::pragma_core::prelude::ThreadPool;
+    pub use pragma_runtime_app::core::pragma_ecs::{
+        Commands, EcsError, Entity, EventReader, EventWriter, Query, Res, ResMut, View, World,
+    };
+    pub use pragma_runtime_app::core::{
+        AppExit, AsyncResult, AsyncResults, BuildCx, Clock, ControlEvent, Criticality, Dependency,
+        FixedTime, FrameInput, FrameTime, Lifecycle, ManualClock, Module, OverrunPolicy, Phase,
+        RenderInput, RenderOutcome, RequestId, RuntimeError, RuntimeReport, StartCx, StopCx,
+        SystemClock, TimeConfig, TimeControl,
+    };
+    pub use pragma_runtime_app::{App, AppBuilder, AppConfig, HeadlessRunner, RunSummary, Runner};
+}
 
 /// The transform hierarchy (`pragma_runtime_transform`).
 #[cfg(feature = "transform")]
