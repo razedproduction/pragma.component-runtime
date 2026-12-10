@@ -6,6 +6,32 @@ The format is [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versioni
 
 ### Added
 
+- **M1, the loop.** `pragma_runtime_core`: the `Module` trait with `Dependency`, `Criticality`,
+  `ModuleId`, `ModuleState`; the contexts `BuildCx` (systems into phases with `SystemOrder`,
+  exclusive steps, render tasks and render buffers), `StartCx`, `StopCx`; `call_module`, which
+  catches panics in module callbacks; `Phase` and `PerPhase`; `Registry` and the system table;
+  `ExclusiveStep`, `RenderTask`, `RenderInput`, `RenderOutcome`; `Clock`, `SystemClock`,
+  `ManualClock`, `FrameTime`, `FixedTime`, `TimeControl`, `TimeConfig`, `OverrunPolicy`;
+  `FrameInput`, `ControlEvent`, `AsyncResult`, `RequestId`, `AsyncResults`, `AppExit`;
+  `RuntimeReport` with `FaultRecord`, `ModuleReport`, `ReportTotals`; new `RuntimeError`
+  variants for the module graph, schedules, module callbacks, the lifecycle and the runtime's
+  own allocations (DECISIONS #38).
+- `pragma_runtime_app`: `App::builder` creates the pool, the executor and the world from
+  `AppConfig`; `graph::module_order` validates the module graph (`InvalidName` →
+  `DuplicateModule` → `MissingDependency` → `DependencyCycle`) and orders it by the smallest
+  topological order by registration index; the frame loop with every phase on a `pragma_ecs`
+  schedule built with the manual event update, exclusive steps, the sequential render stage and
+  one `World::update_events` per frame (#34, #41); `start`/`stop` with reverse stop on an
+  essential failure (#10, #40); `FixedStep` with `max_delta` and the `DropTime`, `SlowDown` and
+  `Strict` policies (#39); the `Runner` hook and `HeadlessRunner`.
+- The facade's `prelude`.
+- `examples/runtime_sim`: five modules, six scenarios, a world hash after every frame on 1/2/N
+  workers against golden histories; `--verify 1,2,4` runs in CI on Windows and Linux (#43).
+- Tests: the module graph against a naive oracle, the accumulator against an exact rational
+  oracle, every event read exactly once for 0..k fixed steps, a counting allocator over warm
+  frames (zero allocations; the one test-only `unsafe`, #42), the lifecycle and the frame;
+  `benches/frame.rs` (2.4 µs per frame with every phase, `docs/performance.md` §4).
+
 - Consistency review of the design against the pragma_ecs 1.0.2 and pragma_core 1.1.0 APIs:
   exclusive steps for work that needs the whole world (#33), events updated once per frame
   (#34), the "upstream first" rule (#35) and `docs/integration.md` with every upstream
@@ -14,6 +40,9 @@ The format is [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versioni
   configuration.
 
 ### Changed
+
+- `pragma_ecs` 1.1 (with E1: the manual event update and `World::update_events`), from
+  crates.io (DECISIONS #46).
 
 - The render stage is a list of render tasks, not a schedule: it never reads the world, which
   is what pipelined frames need (#11, #14).

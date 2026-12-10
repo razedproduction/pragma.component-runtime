@@ -68,7 +68,7 @@ All four are additive (minor releases of pragma_ecs 1.x). Tracked in §4.
 ## 3. Versions
 
 The runtime depends on `pragma_core` 1.x and `pragma_ecs` 1.x from crates.io and re-exports
-both; a major version of either is a major version of the runtime. Integration modules depend
+both (pragma_ecs 1.1 since M1, for E1, DECISIONS #46); a major version of either is a major version of the runtime. Integration modules depend
 on their component's facade with a caret requirement and on the runtime crates with an exact
 one. They are **outside the lockstep** of DECISIONS #4: each has its own version, so a
 component's major release is a major release of that integration module only, not of the
@@ -78,7 +78,7 @@ runtime, which is why each lives in its own crate.
 
 | Requirement | Issue | Status |
 |---|---|---|
-| E1 | [pragma.component-ecs#14](https://github.com/razedproduction/pragma.component-ecs/issues/14) | open |
+| E1 | [pragma.component-ecs#14](https://github.com/razedproduction/pragma.component-ecs/issues/14) | done in pragma_ecs 1.1.0 (on crates.io; the runtime depends on it, DECISIONS #46). The API matches #34 as designed |
 | E2 | [pragma.component-ecs#15](https://github.com/razedproduction/pragma.component-ecs/issues/15) | open |
 | E3 | [pragma.component-ecs#16](https://github.com/razedproduction/pragma.component-ecs/issues/16) | open |
 | E4 | [pragma.component-ecs#17](https://github.com/razedproduction/pragma.component-ecs/issues/17) | open |

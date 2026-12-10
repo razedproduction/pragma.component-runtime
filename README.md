@@ -30,9 +30,13 @@ something fails. The runtime owns them once, for every game:
 
 ## Status
 
-**0.0.1 — design (M0).** The workspace, the crate layout, `RuntimeError`, CI and the design
-documents are in place; the implementation lands milestone by milestone, starting with the loop
-(M1) and fault tolerance (M2). See the [roadmap](docs/roadmap.md).
+**0.1.0 — the loop (M1).** `App` and modules with a validated module graph, the fixed phases on
+`pragma_ecs` schedules with exclusive steps and a sequential render stage, events updated once
+per frame, time and clocks, the fixed step with three overrun policies, `FrameInput`, the headless
+runner and the runner hook, the `RuntimeReport` skeleton. Every frame is deterministic on any
+worker count (`examples/runtime_sim`, golden hashes in CI) and a warm frame allocates nothing.
+Next: fault tolerance (M2) and, for the editor slice, transforms (M3). See the
+[roadmap](docs/roadmap.md).
 
 ## The pragma ecosystem
 
@@ -47,7 +51,7 @@ pragma_core (1.x)           thread pool, frame graph, async tasks
 The runtime is the one place that creates the pragma.core pool and executor; components run on
 them and never depend on the runtime.
 
-## A sketch (M1–M7)
+## A sketch (M1–M7; `TransformModule` is M3, the other modules are pragma.engine's)
 
 ```rust
 use pragma_runtime::prelude::*;
@@ -55,7 +59,10 @@ use pragma_runtime::prelude::*;
 struct Combat;
 impl Module for Combat {
     fn name(&self) -> &'static str { "game.combat" }
-    fn dependencies(&self) -> &[Dependency] { &[Dependency::required("pragma.physics")] }
+    fn dependencies(&self) -> &[Dependency] {
+        const DEPENDENCIES: &[Dependency] = &[Dependency::required("pragma.physics")];
+        DEPENDENCIES
+    }
     fn criticality(&self) -> Criticality { Criticality::Essential }
     fn build(&mut self, cx: &mut BuildCx<'_>) -> Result<(), RuntimeError> {
         cx.add_system(Phase::FixedUpdate, "damage", damage)?;   // a pragma_ecs system
@@ -105,6 +112,7 @@ The same rules as pragma.core, checked in CI on every PR:
 
 ```bash
 cargo test --workspace --all-features
+cargo run --release -p runtime_sim -- --verify 1,2,4   # the determinism suite
 ```
 
 The toolchain is pinned in `rust-toolchain.toml` (1.99.0); the minimum supported Rust version is

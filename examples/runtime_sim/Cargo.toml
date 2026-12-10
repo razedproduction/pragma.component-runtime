@@ -1,0 +1,17 @@
+[package]
+name = "runtime_sim"
+description = "pragma.component-runtime vertical slice: a small game of five modules through the frame loop on a manual clock, with per-frame world hashes on 1/2/N workers against golden files"
+publish = false
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+
+[dependencies]
+pragma_runtime = { workspace = true }
+thiserror = { workspace = true }
+
+[lints]
+workspace = true

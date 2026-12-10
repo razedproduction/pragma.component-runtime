@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["crates/*"]
+members = ["crates/*", "examples/*"]
 
 [workspace.package]
 version = "0.0.1"
@@ -19,15 +19,20 @@ pragma_runtime_app = { path = "crates/pragma_runtime_app", version = "=0.0.1" }
 pragma_runtime_transform = { path = "crates/pragma_runtime_transform", version = "=0.0.1" }
 pragma_runtime_scene = { path = "crates/pragma_runtime_scene", version = "=0.0.1" }
 pragma_runtime_test = { path = "crates/pragma_runtime_test", version = "=0.0.1" }
+pragma_runtime = { path = "crates/pragma_runtime", version = "=0.0.1", default-features = false }
 
 # The scheduler every pragma component runs on, and the ECS that holds the engine's state
 # (DECISIONS.md #2, #7). The runtime is the one place in the ecosystem that creates the pool.
 pragma_core = "1.1.0"
-pragma_ecs = "1.0.2"
+pragma_ecs = "1.1.0"
 
 # External - pure Rust only (deny.toml). Serialization, math and the integrated components join
 # the tree with the milestone that uses them (DECISIONS.md #5, #22, #27).
 thiserror = "2.0.21"
+
+# Dev / verification (never in users' binaries; deny.toml excludes dev dependencies).
+proptest = "1.12.0"
+criterion = "0.8.2"
 
 [workspace.lints.rust]
 missing_docs = "warn"

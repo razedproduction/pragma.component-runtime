@@ -16,11 +16,14 @@ CI also runs, and you may want to locally when touching features or dependencies
 ```bash
 cargo hack clippy --workspace --each-feature --no-dev-deps -- -D warnings
 cargo +1.88 test --workspace --all-features --all-targets   # MSRV
+cargo run --release -p runtime_sim -- --verify 1,2,4         # the determinism suite (CI, both OSes)
+cargo bench -p pragma_runtime_app --bench frame             # the runtime's own cost per frame
 ```
 
-The determinism suite with golden hashes (M1), fault injection and the crash-path tests (M2),
-fuzzing, soak tests, benchmarks with the gate and semver checks (M8) join this list in their
-milestones, with the same tools as pragma.core and pragma_ecs.
+A change to the simulation's behaviour changes `examples/runtime_sim/golden.txt`: regenerate it
+with `--bless` (for `--frames 300` and `--frames 30`) and say why in the PR. Fault injection and
+the crash-path tests (M2), fuzzing, soak tests, the bench gate and semver checks (M8) join this
+list in their milestones, with the same tools as pragma.core and pragma_ecs.
 
 ## Module contract
 

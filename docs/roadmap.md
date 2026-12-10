@@ -15,7 +15,7 @@ Legend: ✅ done · 🚧 in progress · 📋 planned
 | Milestone | Version | Essence | Status |
 |---|---|---|---|
 | M0 | 0.0.1 | Repository foundation and design | ✅ |
-| M1 | 0.1.0 | The loop: `App`, modules and their graph, phases on `pragma_ecs` schedules, time and clocks, fixed step, headless runner, `RuntimeReport`, determinism, allocation-free frame | 📋 |
+| M1 | 0.1.0 | The loop: `App`, modules and their graph, phases on `pragma_ecs` schedules, time and clocks, fixed step, headless runner, `RuntimeReport`, determinism, allocation-free frame | ✅ |
 | M2 | 0.2.0 | Fault tolerance: attribution, circuit breaker, quarantine, recovery policies, hang monitor, crash reports, sentinel and safe mode, bounded shutdown, fault injection | 📋 |
 | M3 | 0.3.0 | Transforms and states: the hierarchy, propagation, floating origin, interpolation; app states | 📋 |
 | M4 | 0.4.0 | Scenes: type registry, migrations, text and binary encodings, prefabs, instantiation, snapshots, record and replay | 📋 |
@@ -26,7 +26,7 @@ Legend: ✅ done · 🚧 in progress · 📋 planned
 | M9 | 1.0.0 | Stable API, publication | 📋 |
 
 Milestones also depend on other repositories (DECISIONS #35, [integration.md](integration.md)):
-M1 needs pragma_ecs E1 (event update control); M2 and M3 want E2 (per-system enable flag, with a
+M1 needs pragma_ecs E1 (event update control; in pragma_ecs 1.1.0, DECISIONS #46); M2 and M3 want E2 (per-system enable flag, with a
 documented fallback) and E3/E4; the integration modules in pragma.engine need pragma.component-platform, -input and -assets
 (PL1, AS1), renderer M1–M3, physics M3 plus external stepping (P1), audio M3 and UI M1–M5, and use
 the components' own ECS bridges where they exist (renderer M7, UI M8, audio M8). Whatever the runtime needs is added in the other repository first.
@@ -40,7 +40,7 @@ the components' own ECS bridges where they exist (renderer M7, UI M8, audio M8).
       `_test` (3); the `pragma_runtime` facade with the features `transform`, `scene` (4)
 - [x] `deny.toml`, `layers.toml`, `tools/audit_workspace.py` (from pragma.component-ui)
 - [x] CI: Windows + Linux, fmt, clippy, test, doc, each feature, MSRV, deny, audit
-- [x] `RuntimeError`, depending on `pragma_core` 1.1 and `pragma_ecs` 1.0
+- [x] `RuntimeError`, depending on `pragma_core` 1.1 and `pragma_ecs` 1.0 (1.1 from M1)
 - [x] Docs: README, architecture (the design), fault tolerance (the contract), integration
       (contracts and upstream requirements), performance targets, roadmap, DECISIONS #1–#35,
       CONTRIBUTING, CHANGELOG, SECURITY
@@ -50,30 +50,35 @@ the components' own ECS bridges where they exist (renderer M7, UI M8, audio M8).
 
 ## M1 — The loop (0.1.0)
 
-Prerequisite: pragma_ecs E1 (integration.md §2.1).
+Prerequisite: pragma_ecs E1 (integration.md §2.1) — in pragma_ecs 1.1.0 (DECISIONS #46).
 
-- [ ] `Module` trait and the concrete context types in the core crate (DECISIONS #9);
+- [x] `Module` trait and the concrete context types in the core crate (DECISIONS #9);
       `Dependency`, `Criticality`; panics in module callbacks caught
-- [ ] `AppBuilder`: pool and executor from `AppConfig` (#2), the `World`, module registration
-- [ ] Module graph: validation with typed errors in precedence order, stable topological order
-- [ ] Phases (#11) as `pragma_ecs` schedules, built at `build`; system registration under the
+- [x] `AppBuilder`: pool and executor from `AppConfig` (#2), the `World`, module registration
+- [x] Module graph: validation with typed errors in precedence order, stable topological order
+- [x] Phases (#11) as `pragma_ecs` schedules, built at `build`; system registration under the
       module's name; the system→module table; exclusive steps (#33); the render stage
       (sequential); events updated once per frame (#34)
-- [ ] Lifecycle (#10): `build`, `start` with reverse stop on an essential failure, `stop`
-- [ ] `Clock`, `SystemClock`, `ManualClock`, `FrameTime`, `max_delta` (#13)
-- [ ] Fixed step with the three overrun policies (`Strict` without `max_delta`) and `alpha` (#12)
-- [ ] `FrameInput` with time, async results by request id and `ControlEvent`s (#28);
+- [x] Lifecycle (#10): `build`, `start` with reverse stop on an essential failure, `stop`
+- [x] `Clock`, `SystemClock`, `ManualClock`, `FrameTime`, `max_delta` (#13)
+- [x] Fixed step with the three overrun policies (`Strict` without `max_delta`) and `alpha` (#12)
+- [x] `FrameInput` with time, async results by request id and `ControlEvent`s (#28);
       `HeadlessRunner` (frames, until exit, as fast as possible)
-- [ ] `RuntimeReport` skeleton: times per phase and module, fixed steps, dropped time
-- [ ] `examples/runtime_sim`: a small game of 3–5 modules, 100k entities, a per-frame world
+- [x] `RuntimeReport` skeleton: times per phase and module, fixed steps, dropped time
+- [x] `examples/runtime_sim`: a small game of 3–5 modules, 100k entities, a per-frame world
       hash on 1/2/N workers against golden files (Windows and Linux)
-- [ ] Tests: module graph against a naive oracle (proptest); accumulator against an exact
+- [x] Tests: module graph against a naive oracle (proptest); accumulator against an exact
       rational oracle; every event read exactly once for 0..k fixed steps; a counting allocator
       over warm frames (zero allocations)
-- [ ] Benchmark: the runtime's own cost per frame (target ≤ 20 µs, empty app, all phases)
+- [x] Benchmark: the runtime's own cost per frame (target ≤ 20 µs, empty app, all phases)
 
 **Done when:** `runtime_sim --verify 1,2,4` passes in CI; a warm frame allocates nothing; the
 module graph rejects every malformed configuration with the right typed error.
+
+What was built and decided on the way: DECISIONS #37–#46. An optional module whose `start`
+fails is left out but its systems keep running until M2's quarantine (#40); faults inside a frame
+are recorded in the report, not returned (#41). Measured: 2.4 µs per frame with every phase, 0.3
+µs per extra fixed step (`docs/performance.md` §4).
 
 ## M2 — Fault tolerance (0.2.0)
 
@@ -154,7 +159,7 @@ they need from the runtime.
 
 Pulled ahead for stage E0–E4 of pragma.engine's roadmap; each item keeps the final public API.
 
-- [ ] E0: M1 complete
+- [x] E0: M1 complete (0.1.0)
 - [ ] E1: from M3, `Transform`, `GlobalTransform`, `Parent`, `Children`, hierarchy commands,
       propagation (floating origin and interpolation later); panics in module callbacks caught
       (the rest of M2 later); the runner hook of M6

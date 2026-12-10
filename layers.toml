@@ -17,14 +17,16 @@ pragma_runtime_transform = 1   # Transform / GlobalTransform, Parent / Children,
 pragma_runtime_scene     = 2   # type registry, scene data and encodings, prefabs, instantiation, snapshots
 pragma_runtime_test      = 3   # headless harness: deterministic frames, scripted input, fault injection (DECISIONS.md #26)
 pragma_runtime           = 4   # facade: re-exports, features; a prelude from M1
-# runtime_sim             = 6  # headless vertical slice with golden hashes (examples/, roadmap M1)
+runtime_sim              = 6   # headless vertical slice with golden hashes (examples/, roadmap M1)
 
 [allow]
 
 # The `unsafe` budget: the exact number of occurrences of the keyword in a file's code and the
 # decisions that allowed them. Growth only with a new entry in DECISIONS.md.
 [unsafe_budget]
+"crates/pragma_runtime_app/tests/alloc.rs" = { count = 7, decisions = [42] }
 
 # Deliberately accepted exceptions to the "no C/C++" rule.
 [purity.accepted]
+alloca = "via criterion, a dev dependency of the pragma_runtime_app benches only (pragma.core DECISIONS #17, pragma_ecs DECISIONS #16); never reaches users' binaries (DECISIONS.md #44)"
 generator = "via pragma_core -> pragma_sync -> loom, only under cfg(loom) (pragma.core DECISIONS #7, #12); never reaches users' binaries (DECISIONS.md #5)"
