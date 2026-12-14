@@ -29,6 +29,9 @@ pragma_ecs = "1.1.0"
 # External - pure Rust only (deny.toml). Serialization, math and the integrated components join
 # the tree with the milestone that uses them (DECISIONS.md #5, #22, #27).
 thiserror = "2.0.21"
+# Vectors, quaternions and 3D transforms of the ecosystem (DECISIONS.md #22, #47). Not on crates.io
+# yet: pinned to its 0.3.0 commit (the one pragma.component-renderer pins) until it is published.
+pragma_math = { git = "https://github.com/razedproduction/pragma.component-math", rev = "e0c633d022cf67d50edce38ee363773b3187c8c0", version = "0.3.0" }
 
 # Dev / verification (never in users' binaries; deny.toml excludes dev dependencies).
 proptest = "1.12.0"

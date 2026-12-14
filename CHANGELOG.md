@@ -4,6 +4,25 @@ The format is [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versioni
 
 ## [Unreleased]
 
+E1 of the editor slice.
+
+### Added
+
+- **The transform hierarchy** (`pragma_runtime_transform`, DECISIONS #47): `Transform`,
+  `GlobalTransform`, `Parent`, `Children` (no public constructors); the hierarchy commands
+  `set_parent`, `remove_parent`, `despawn_recursive` (and `depth`) with `HierarchyError`
+  (`Cycle`, `TooDeep` over `TransformConfig::max_depth`, `NoSuchEntity`), and the
+  `HierarchyCommand` event for systems, applied by `HierarchyStep` at the end of every phase;
+  `HierarchyEvent` (`Rejected`, `Detached`); `Propagation`, the parallel, iterative propagation
+  from what changed, with the repair of plainly despawned parents; `TransformReport`;
+  `TransformModule` (`"pragma.transform"`). The facade's prelude re-exports them with the
+  `transform` feature.
+- `pragma_math` 0.3 (from git, pinned, DECISIONS #47), re-exported as
+  `pragma_runtime_transform::math`.
+- Tests: random hierarchy commands never build a cycle or break `Parent`/`Children`, rejected
+  commands change nothing; propagation against a recursive oracle on 1 and 4 workers;
+  `benches/propagation.rs`.
+
 ## [0.1.0] - 2026-12-10
 
 M1, the loop: the first item (E0) of the editor slice.

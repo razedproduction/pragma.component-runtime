@@ -9,7 +9,7 @@
 //! |---|---|---|---|
 //! | — | always | `pragma_runtime_core`: errors, time, frame input, reports, settings | [`core`] |
 //! | — | always | `pragma_runtime_app`: `App`, modules, the frame loop, the supervisor | [`app`] |
-//! | `transform` | ✅ | `pragma_runtime_transform`: the transform hierarchy | `transform` |
+//! | `transform` | ✅ | `pragma_runtime_transform`: the transform hierarchy, `pragma_math` | `transform` |
 //! | `scene` | ✅ | `pragma_runtime_scene`: scenes, prefabs, snapshots (implies `transform`) | `scene` |
 //!
 //! The runtime is the layer that turns pragma components into an engine. The modules that
@@ -83,6 +83,14 @@ pub mod prelude {
         SystemClock, TimeConfig, TimeControl,
     };
     pub use pragma_runtime_app::{App, AppBuilder, AppConfig, HeadlessRunner, RunSummary, Runner};
+
+    #[cfg(feature = "transform")]
+    pub use pragma_runtime_transform::math::{Affine3, Quat, Vec3};
+    #[cfg(feature = "transform")]
+    pub use pragma_runtime_transform::{
+        Children, GlobalTransform, HierarchyCommand, HierarchyError, HierarchyEvent, Parent,
+        Transform, TransformConfig, TransformModule, despawn_recursive, remove_parent, set_parent,
+    };
 }
 
 /// The transform hierarchy (`pragma_runtime_transform`).
