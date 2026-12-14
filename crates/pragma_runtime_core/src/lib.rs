@@ -1,6 +1,6 @@
 //! The foundation of the pragma runtime.
 //!
-//! **Status: M1, the loop.** This crate holds what modules and the app share, so that a module
+//! **Status: 0.2.0 (M1, the loop, and E1 of the editor slice).** This crate holds what modules and the app share, so that a module
 //! depends on this crate alone (`docs/architecture.md` §2, DECISIONS #9):
 //!
 //! - **The module contract**: the [`Module`] trait, [`Dependency`], [`Criticality`], and the
@@ -60,7 +60,10 @@ mod time;
 
 pub use context::{BuildCx, StartCx, StopCx, SystemOrder, validate_name};
 pub use error::{Callback, Lifecycle, RuntimeError};
-pub use input::{AppExit, AsyncResult, AsyncResults, ControlEvent, FrameInput, RequestId};
+pub use input::{
+    AppExit, AsyncResult, AsyncResults, ControlEvent, DataDir, ExternalEvents, FrameInput,
+    RequestId,
+};
 pub use module::{
     Criticality, Dependency, DependencyKind, Module, ModuleId, ModuleState, call_module,
     panic_message,

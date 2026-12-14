@@ -63,3 +63,23 @@ with the workspace's bench profile. Command: `cargo bench -p pragma_runtime_app 
 ms per frame on 1, 2 and 4 workers — the slice's sequential systems (the wall bounce that sends
 events, the census, the world hash over every body) dominate, so it is a determinism scenario,
 not a scaling benchmark.
+
+### E1 (2026-12-14): propagation
+
+Same machine (4 vCPUs). Command: `cargo bench -p pragma_runtime_transform --bench propagation`
+(criterion, 1 s warm-up, 3 s measurement; the interval is criterion's 95 % confidence interval).
+The level is 1000 trees of 100 entities, depth ≤ 8.
+
+| Measurement | 1 worker | 3 workers | Target |
+|---|---|---|---|
+| Static level of 100k entities (nothing changed) | 2.37–2.65 ms | 2.16–2.20 ms | ≤ 10 µs |
+| 10k of 100k moving (100 trees), depth ≤ 8 | 2.62–2.72 ms | 2.80–2.90 ms | ≤ 1 ms on 8 cores |
+| A chain of 256 levels whose root moves | 22.2–22.7 µs | 22.1–22.5 µs | — |
+
+The static cost is almost all the per-frame repair pass, the fallback of pragma_ecs E4
+(integration.md §2.1, DECISIONS #47): every `Parent` and every `Children` entry is checked each
+frame for a plainly despawned parent or child — O(entities in the hierarchy). Recomputing 10k
+moving entities adds ≈ 0.2 ms on top of it; with 100 roots the work is split into lanes, but at
+this size the parallel split does not pay on 3 workers yet. The targets apply once E4 removes
+the repair pass; until then the static-level target is **not met**, and the bench gate (M8)
+starts from these numbers.

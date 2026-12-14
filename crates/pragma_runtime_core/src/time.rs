@@ -455,6 +455,10 @@ pub struct FrameTime {
     pub paused: bool,
     /// The real time `max_delta` cut from this frame.
     pub clamped: Duration,
+    /// Whether the app is suspended (`Lifecycle::Suspended`): the render stage does not run.
+    pub suspended: bool,
+    /// The fixed steps of this frame that a `ControlEvent::Step` asked for while paused.
+    pub stepped: u32,
 }
 
 impl FrameTime {

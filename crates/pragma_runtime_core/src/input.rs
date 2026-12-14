@@ -1,8 +1,13 @@
 //! `FrameInput`: everything that enters a frame from outside (DECISIONS #28).
 
-use std::any::Any;
+use std::any::{Any, TypeId};
 use std::fmt;
+use std::path::{Path, PathBuf};
 use std::time::Duration;
+
+use pragma_ecs::{Event, World};
+
+use crate::error::RuntimeError;
 
 /// The id of an asynchronous request (a load, a parse), allocated by whoever made the request.
 /// Results that complete in the same frame are applied in the order of their ids (DECISIONS
@@ -136,6 +141,17 @@ pub enum ControlEvent {
     SetTimeScale(f64),
     /// Set [`TimeControl::paused`](crate::TimeControl::paused) from this frame on.
     SetPaused(bool),
+    /// While paused, run this many fixed steps (a single step of an editor or a debugger): at
+    /// most `max_steps_per_frame` per frame, the rest in the next frames; each advances virtual
+    /// time by one `fixed_dt`. Requests add up; unpausing drops what is left.
+    Step(u32),
+    /// The app goes to the background (minimized, unfocused, an OS suspend): it becomes
+    /// [`Lifecycle::Suspended`](crate::Lifecycle::Suspended) from this frame on. Sent by the
+    /// runner.
+    Suspend,
+    /// The app comes back to the foreground: [`Lifecycle::Running`](crate::Lifecycle::Running)
+    /// from this frame on.
+    Resume,
 }
 
 /// Everything that enters a frame from outside, as plain data: the clock's reading, control
@@ -168,6 +184,10 @@ pub struct FrameInput {
     /// Completed asynchronous results, made available to the frame's systems in the order of
     /// their request ids ([`AsyncResults`]).
     pub results: Vec<AsyncResult>,
+    /// The runner's own events (window, input devices, OS), delivered into the world's
+    /// `Events<T>` at the start of the frame, in the order they were sent per type
+    /// ([`ExternalEvents`]).
+    pub events: ExternalEvents,
 }
 
 impl FrameInput {
@@ -208,6 +228,222 @@ impl FrameInput {
     pub fn clear(&mut self) {
         self.control.clear();
         self.results.clear();
+        self.events.clear();
+    }
+}
+
+/// One type's queue of [`ExternalEvents`].
+trait Lane: Send {
+    fn ty(&self) -> TypeId;
+    fn as_any_mut(&mut self) -> &mut dyn Any;
+    fn len(&self) -> usize;
+    fn clear(&mut self);
+    /// Sends every queued event into the world's `Events<T>`; returns the number dropped.
+    fn deliver(&mut self, world: &mut World) -> usize;
+}
+
+struct Queue<T>(Vec<T>);
+
+impl<T: Event> Lane for Queue<T> {
+    fn ty(&self) -> TypeId {
+        TypeId::of::<T>()
+    }
+    fn as_any_mut(&mut self) -> &mut dyn Any {
+        &mut self.0
+    }
+    fn len(&self) -> usize {
+        self.0.len()
+    }
+    fn clear(&mut self) {
+        self.0.clear();
+    }
+    fn deliver(&mut self, world: &mut World) -> usize {
+        let mut dropped = 0_usize;
+        for event in self.0.drain(..) {
+            if world.send_event(event).is_err() {
+                dropped = dropped.saturating_add(1);
+            }
+        }
+        dropped
+    }
+}
+
+/// The runner's events for a frame, of any types (the runner hook, `docs/architecture.md` §14):
+/// window and device events of pragma.engine's platform runner, an editor's tool requests. The
+/// app sends them into the world's `Events<T>` at the start of the frame, before `First`, so
+/// systems read them with an ordinary `EventReader<T>` in every phase of the frame.
+///
+/// One queue per type, kept with its capacity when the input is cleared: a runner that sends
+/// the same kinds of events every frame allocates nothing after the first frames. Types are
+/// delivered in the order they were first sent; events of one type in the order they were sent.
+///
+/// ```
+/// use pragma_runtime_core::FrameInput;
+///
+/// #[derive(Debug, PartialEq)]
+/// enum WindowEvent { Resized(u32, u32), CloseRequested }
+///
+/// let mut input = FrameInput::new();
+/// input.events.send(WindowEvent::Resized(1280, 720))?;
+/// input.events.send(WindowEvent::CloseRequested)?;
+/// assert_eq!(input.events.len(), 2);
+/// input.clear();
+/// assert!(input.events.is_empty());
+/// # Ok::<(), pragma_runtime_core::RuntimeError>(())
+/// ```
+#[derive(Default)]
+pub struct ExternalEvents {
+    lanes: Vec<Box<dyn Lane>>,
+}
+
+impl fmt::Debug for ExternalEvents {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("ExternalEvents")
+            .field("types", &self.lanes.len())
+            .field("events", &self.len())
+            .finish()
+    }
+}
+
+impl ExternalEvents {
+    /// Queues `event` for the next frame.
+    ///
+    /// ```
+    /// let mut events = pragma_runtime_core::ExternalEvents::default();
+    /// events.send(42_u32)?;
+    /// assert_eq!(events.len(), 1);
+    /// # Ok::<(), pragma_runtime_core::RuntimeError>(())
+    /// ```
+    ///
+    /// # Errors
+    ///
+    /// [`RuntimeError::OutOfMemory`] if a queue cannot grow; the event is dropped.
+    pub fn send<T: Event>(&mut self, event: T) -> Result<(), RuntimeError> {
+        let oom = |_| RuntimeError::OutOfMemory {
+            what: "the runner's events",
+        };
+        let ty = TypeId::of::<T>();
+        if !self.lanes.iter().any(|lane| lane.ty() == ty) {
+            self.lanes.try_reserve(1).map_err(oom)?;
+            self.lanes.push(Box::new(Queue::<T>(Vec::new())));
+        }
+        let queue = self
+            .lanes
+            .iter_mut()
+            .find(|lane| lane.ty() == ty)
+            .and_then(|lane| lane.as_any_mut().downcast_mut::<Vec<T>>())
+            .ok_or(RuntimeError::OutOfMemory {
+                what: "the runner's events",
+            })?;
+        queue.try_reserve(1).map_err(oom)?;
+        queue.push(event);
+        Ok(())
+    }
+
+    /// The number of queued events of every type.
+    ///
+    /// ```
+    /// assert_eq!(pragma_runtime_core::ExternalEvents::default().len(), 0);
+    /// ```
+    #[must_use]
+    pub fn len(&self) -> usize {
+        self.lanes
+            .iter()
+            .fold(0_usize, |sum, lane| sum.saturating_add(lane.len()))
+    }
+
+    /// Whether no event is queued.
+    ///
+    /// ```
+    /// assert!(pragma_runtime_core::ExternalEvents::default().is_empty());
+    /// ```
+    #[must_use]
+    pub fn is_empty(&self) -> bool {
+        self.lanes.iter().all(|lane| lane.len() == 0)
+    }
+
+    /// Drops the queued events, keeping the queues and their capacity.
+    ///
+    /// ```
+    /// let mut events = pragma_runtime_core::ExternalEvents::default();
+    /// events.send('x')?;
+    /// events.clear();
+    /// assert!(events.is_empty());
+    /// # Ok::<(), pragma_runtime_core::RuntimeError>(())
+    /// ```
+    pub fn clear(&mut self) {
+        for lane in &mut self.lanes {
+            lane.clear();
+        }
+    }
+
+    /// Sends every queued event into `world` (`World::send_event`), emptying the queues; returns
+    /// the number of events the world could not take (out of memory). The app calls it at the
+    /// start of a frame.
+    ///
+    /// ```
+    /// use pragma_runtime_core::ExternalEvents;
+    /// use pragma_runtime_core::pragma_ecs::{EventCursor, Events, World};
+    ///
+    /// let mut world = World::new();
+    /// let mut events = ExternalEvents::default();
+    /// events.send("resized")?;
+    /// assert_eq!(events.deliver(&mut world), 0);
+    /// let sent = world.resource::<Events<&str>>().ok_or("no events")?;
+    /// assert_eq!(EventCursor::default().read(&sent).copied().collect::<Vec<_>>(), ["resized"]);
+    /// # Ok::<(), Box<dyn std::error::Error>>(())
+    /// ```
+    pub fn deliver(&mut self, world: &mut World) -> usize {
+        self.lanes
+            .iter_mut()
+            .fold(0_usize, |sum, lane| sum.saturating_add(lane.deliver(world)))
+    }
+}
+
+/// Where the app keeps its files (crash reports, the sentinel, settings, recovery snapshots;
+/// `docs/architecture.md` §11.6): a world resource inserted when the app starts, from
+/// `AppConfig::data_dir` or the runner's `Runner::data_dir`. Modules read it at
+/// `start`.
+///
+/// ```
+/// use std::path::Path;
+/// use pragma_runtime_core::DataDir;
+///
+/// let dir = DataDir::new("saves");
+/// assert_eq!(dir.path(), Path::new("saves"));
+/// assert_eq!(DataDir::default().path(), Path::new(DataDir::DEFAULT));
+/// ```
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+pub struct DataDir(PathBuf);
+
+impl Default for DataDir {
+    fn default() -> Self {
+        Self(PathBuf::from(Self::DEFAULT))
+    }
+}
+
+impl DataDir {
+    /// The default: `./data`, relative to the working directory.
+    pub const DEFAULT: &'static str = "./data";
+
+    /// The directory `path`.
+    ///
+    /// ```
+    /// let _ = pragma_runtime_core::DataDir::new("/var/lib/game");
+    /// ```
+    pub fn new(path: impl Into<PathBuf>) -> Self {
+        Self(path.into())
+    }
+
+    /// The directory.
+    ///
+    /// ```
+    /// let dir = pragma_runtime_core::DataDir::new("d");
+    /// assert_eq!(dir.path().to_str(), Some("d"));
+    /// ```
+    #[must_use]
+    pub fn path(&self) -> &Path {
+        &self.0
     }
 }
 

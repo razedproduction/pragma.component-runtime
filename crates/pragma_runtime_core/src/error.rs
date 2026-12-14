@@ -24,6 +24,9 @@ pub enum Callback {
     Start,
     /// [`Module::stop`](crate::Module::stop): release.
     Stop,
+    /// [`Module::name`](crate::Module::name), [`Module::dependencies`](crate::Module::dependencies)
+    /// or [`Module::criticality`](crate::Module::criticality), read once when the app is built.
+    Describe,
 }
 
 impl Callback {
@@ -40,6 +43,7 @@ impl Callback {
             Self::Build => "build",
             Self::Start => "start",
             Self::Stop => "stop",
+            Self::Describe => "describe",
         }
     }
 }
@@ -65,6 +69,11 @@ pub enum Lifecycle {
     Built,
     /// Started: frames can run.
     Running,
+    /// Started, but in the background (minimized, unfocused, an OS suspend): frames still run,
+    /// without the render stage; the simulation pauses or runs by the app's suspend policy
+    /// (`docs/architecture.md` §3.1). Entered and left through `ControlEvent::Suspend` /
+    /// `ControlEvent::Resume`.
+    Suspended,
     /// Stopped (in order, or after an essential module failed to start); final.
     Stopped,
 }
@@ -74,6 +83,7 @@ impl fmt::Display for Lifecycle {
         f.write_str(match self {
             Self::Built => "built",
             Self::Running => "running",
+            Self::Suspended => "suspended",
             Self::Stopped => "stopped",
         })
     }

@@ -1,10 +1,10 @@
 # Architecture
 
-Status: **M1 implemented.** §3 (modules, the graph, the lifecycle without quarantine), §5 (the
-frame, sequential render stage, events once per frame), §6 (time), §7 (fixed step; the
-`Interpolate` flag is M3), the `FrameInput` part of §13, the headless runner and the runner hook
-of §14 and the `RuntimeReport` skeleton of §15 are built, with what M1 decided in DECISIONS
-#37–#43; the rest is design. Each section names the milestone that implements it
+Status: **M1 and E1 implemented.** §3 (modules, the graph, the lifecycle without quarantine,
+suspend/resume), §5 (the frame, sequential render stage, events once per frame), §6 (time), §7
+(fixed step; the `Interpolate` flag is M3), §8 without the floating origin, the `FrameInput` part
+of §13, the headless runner and the runner hook of §14 and the `RuntimeReport` skeleton of §15
+are built, with what M1 and E1 decided in DECISIONS #37–#49; the rest is design. Each section names the milestone that implements it
 (`docs/roadmap.md`). The
 reasons are in `DECISIONS.md`, the fault model in [fault-tolerance.md](fault-tolerance.md), what
 the runtime needs from other components in [integration.md](integration.md). API sketches are
@@ -147,9 +147,11 @@ Created ─build─► Built ─start─► Running ◄──resume── Suspen
   ones already started in reverse order and returns the error; a failure of an optional one
   quarantines it (and its required dependents) and the app runs without it, with a `Fault` in
   the first report.
-- `Suspended` (the window minimized, the app in the background): the render stage and audio
-  output stop, the simulation either pauses (default) or runs at a reduced rate (setting); no
-  busy loop.
+- `Suspended` (the window minimized, the app in the background; `ControlEvent::Suspend` /
+  `Resume` from the runner): the render stage (and with it audio output) stops, the simulation
+  either pauses (`SuspendPolicy::Pause`, default) or keeps running (`Run`); phases still run so
+  the runner's events are handled; pacing in the background (no busy loop) is M5 (DECISIONS
+  #48).
 - Shutdown (§11.6) always runs `stop` in reverse order.
 
 ## 4. The world and data flow (DECISIONS #7, #8, #29)
@@ -349,9 +351,15 @@ pub struct Children(Vec<Entity>); // no public constructor; kept in the order of
   the shift is published as an event that the physics and renderer integration modules turn
   into their components' own shift commands (integration.md §2). `f64` transforms are a growth
   path.
-- **Math types** are `pragma_math` once pragma.component-math ships; until then a private `math`
-  module with the same names keeps every public signature in one place (as physics #7), so the
-  switch is mechanical (DECISIONS #22).
+- **Math types** are `pragma_math`'s (`Vec3`, `Quat`, `Affine3`), from git until it is published,
+  re-exported as `pragma_runtime_transform::math` (DECISIONS #22, #47).
+- **As built (E1, DECISIONS #47):** systems send `HierarchyCommand` events, applied by the
+  transform module's step at the end of the phase they were sent in (one cursor shared by the
+  steps of every phase); code with the world calls `set_parent` / `remove_parent` /
+  `despawn_recursive`; rejections are `HierarchyError`s, published as `HierarchyEvent::Rejected`
+  and recorded as faults of `pragma.transform`. Propagation inserts a missing
+  `GlobalTransform`, writes only changed values (so `Changed<GlobalTransform>` means moved), and
+  treats an entity without `Transform` as non-spatial (its children are placed like roots).
 
 ## 9. App states (M3, DECISIONS #25)
 
@@ -564,6 +572,10 @@ workers, in `Sequential` and `Pipelined` modes, on Windows and Linux.
   runtime provides the runner hook it needs (M6). It drives frames from the OS
   event loop of pragma.component-platform on the main thread, turns window events into
   `FrameInput`, maps focus/minimize to `suspend`/`resume`, and provides `data_dir`.
+- **As built (E1, DECISIONS #48):** the `Runner` trait and `App::frame`; `FrameInput::events`
+  carries the runner's own events of any type into the world's `Events<T>` before `First`;
+  `ControlEvent::Suspend` / `Resume` / `Step(n)`; `Runner::data_dir`, applied by `App::run`
+  before `start`, and the `DataDir` resource.
 - Windows and Linux (x86_64), as the ecosystem. Nothing in the runtime crates is
   platform-specific: platform code belongs to pragma.component-platform.
 

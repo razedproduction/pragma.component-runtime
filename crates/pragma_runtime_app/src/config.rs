@@ -1,8 +1,8 @@
 //! The configuration of an app.
 
-use crate::core::TimeConfig;
 use crate::core::pragma_core::jobs::PoolConfig;
 use crate::core::pragma_core::tasks::AsyncConfig;
+use crate::core::{DataDir, TimeConfig};
 
 /// What [`App::builder`](crate::App::builder) creates the engine from: the thread pool and the
 /// executor (the runtime is the one place that creates them, DECISIONS #2), and the time
@@ -20,6 +20,29 @@ pub struct AppConfig {
     pool: PoolConfig,
     executor: AsyncConfig,
     time: TimeConfig,
+    suspend: SuspendPolicy,
+    data_dir: DataDir,
+}
+
+/// What the simulation does while the app is suspended (`docs/architecture.md` §3.1): the
+/// render stage never runs then.
+///
+/// ```
+/// use pragma_runtime_app::{AppConfig, SuspendPolicy};
+///
+/// assert_eq!(AppConfig::default().suspend(), SuspendPolicy::Pause);
+/// let server_like = AppConfig::default().with_suspend(SuspendPolicy::Run);
+/// assert_eq!(server_like.suspend(), SuspendPolicy::Run);
+/// ```
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash)]
+#[non_exhaustive]
+pub enum SuspendPolicy {
+    /// Virtual time stands still: no fixed steps, a zero `delta` (the default). Phases still
+    /// run, so the runner's events are handled.
+    #[default]
+    Pause,
+    /// The simulation goes on at whatever rate the runner calls frames (pacing is M5).
+    Run,
 }
 
 impl AppConfig {
@@ -79,6 +102,59 @@ impl AppConfig {
     pub fn with_time(mut self, time: TimeConfig) -> Self {
         self.time = time;
         self
+    }
+
+    /// What the simulation does while suspended (default [`SuspendPolicy::Pause`]).
+    ///
+    /// ```
+    /// use pragma_runtime_app::{AppConfig, SuspendPolicy};
+    /// let _ = AppConfig::default().with_suspend(SuspendPolicy::Run);
+    /// ```
+    #[must_use]
+    pub fn with_suspend(mut self, suspend: SuspendPolicy) -> Self {
+        self.suspend = suspend;
+        self
+    }
+
+    /// The suspend policy.
+    ///
+    /// ```
+    /// use pragma_runtime_app::{AppConfig, SuspendPolicy};
+    /// assert_eq!(AppConfig::default().suspend(), SuspendPolicy::Pause);
+    /// ```
+    #[must_use]
+    pub fn suspend(&self) -> SuspendPolicy {
+        self.suspend
+    }
+
+    /// Where the app keeps its files (default `./data`); a runner may replace it before the
+    /// app starts ([`Runner::data_dir`](crate::Runner::data_dir)).
+    ///
+    /// ```
+    /// use std::path::Path;
+    /// use pragma_runtime_app::AppConfig;
+    /// let config = AppConfig::default().with_data_dir("saves");
+    /// assert_eq!(config.data_dir(), Path::new("saves"));
+    /// ```
+    #[must_use]
+    pub fn with_data_dir(mut self, dir: impl Into<std::path::PathBuf>) -> Self {
+        self.data_dir = DataDir::new(dir);
+        self
+    }
+
+    /// The data directory.
+    ///
+    /// ```
+    /// use std::path::Path;
+    /// assert_eq!(pragma_runtime_app::AppConfig::default().data_dir(), Path::new("./data"));
+    /// ```
+    #[must_use]
+    pub fn data_dir(&self) -> &std::path::Path {
+        self.data_dir.path()
+    }
+
+    pub(crate) fn set_data_dir(&mut self, dir: DataDir) {
+        self.data_dir = dir;
     }
 
     /// The time settings.

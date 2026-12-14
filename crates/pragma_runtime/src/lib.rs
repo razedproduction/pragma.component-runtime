@@ -1,7 +1,7 @@
 //! A fast, fault-tolerant game runtime built on
 //! [`pragma_core`](https://docs.rs/pragma_core) and [`pragma_ecs`](https://docs.rs/pragma_ecs).
 //!
-//! **Status: M1, the loop.** This facade re-exports the runtime's crates behind features, with a
+//! **Status: 0.2.0 (M1, the loop, and E1 of the editor slice).** This facade re-exports the runtime's crates behind features, with a
 //! [`prelude`]; `docs/architecture.md` in the repository describes the design and
 //! `docs/roadmap.md` the order it lands in.
 //!
@@ -9,7 +9,7 @@
 //! |---|---|---|---|
 //! | — | always | `pragma_runtime_core`: errors, time, frame input, reports, settings | [`core`] |
 //! | — | always | `pragma_runtime_app`: `App`, modules, the frame loop, the supervisor | [`app`] |
-//! | `transform` | ✅ | `pragma_runtime_transform`: the transform hierarchy | `transform` |
+//! | `transform` | ✅ | `pragma_runtime_transform`: the transform hierarchy, `pragma_math` | `transform` |
 //! | `scene` | ✅ | `pragma_runtime_scene`: scenes, prefabs, snapshots (implies `transform`) | `scene` |
 //!
 //! The runtime is the layer that turns pragma components into an engine. The modules that
@@ -77,12 +77,22 @@ pub mod prelude {
         Commands, EcsError, Entity, EventReader, EventWriter, Query, Res, ResMut, View, World,
     };
     pub use pragma_runtime_app::core::{
-        AppExit, AsyncResult, AsyncResults, BuildCx, Clock, ControlEvent, Criticality, Dependency,
-        FixedTime, FrameInput, FrameTime, Lifecycle, ManualClock, Module, OverrunPolicy, Phase,
-        RenderInput, RenderOutcome, RequestId, RuntimeError, RuntimeReport, StartCx, StopCx,
-        SystemClock, TimeConfig, TimeControl,
+        AppExit, AsyncResult, AsyncResults, BuildCx, Clock, ControlEvent, Criticality, DataDir,
+        Dependency, ExternalEvents, FixedTime, FrameInput, FrameTime, Lifecycle, ManualClock,
+        Module, OverrunPolicy, Phase, RenderInput, RenderOutcome, RequestId, RuntimeError,
+        RuntimeReport, StartCx, StopCx, SystemClock, TimeConfig, TimeControl,
     };
-    pub use pragma_runtime_app::{App, AppBuilder, AppConfig, HeadlessRunner, RunSummary, Runner};
+    pub use pragma_runtime_app::{
+        App, AppBuilder, AppConfig, HeadlessRunner, RunSummary, Runner, SuspendPolicy,
+    };
+
+    #[cfg(feature = "transform")]
+    pub use pragma_runtime_transform::math::{Affine3, Quat, Vec3};
+    #[cfg(feature = "transform")]
+    pub use pragma_runtime_transform::{
+        Children, GlobalTransform, HierarchyCommand, HierarchyError, HierarchyEvent, Parent,
+        Transform, TransformConfig, TransformModule, despawn_recursive, remove_parent, set_parent,
+    };
 }
 
 /// The transform hierarchy (`pragma_runtime_transform`).
