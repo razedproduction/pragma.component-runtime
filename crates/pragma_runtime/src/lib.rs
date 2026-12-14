@@ -1,7 +1,7 @@
 //! A fast, fault-tolerant game runtime built on
 //! [`pragma_core`](https://docs.rs/pragma_core) and [`pragma_ecs`](https://docs.rs/pragma_ecs).
 //!
-//! **Status: M1, the loop.** This facade re-exports the runtime's crates behind features, with a
+//! **Status: 0.2.0 (M1, the loop, and E1 of the editor slice).** This facade re-exports the runtime's crates behind features, with a
 //! [`prelude`]; `docs/architecture.md` in the repository describes the design and
 //! `docs/roadmap.md` the order it lands in.
 //!

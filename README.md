@@ -30,13 +30,16 @@ something fails. The runtime owns them once, for every game:
 
 ## Status
 
-**0.1.0 — the loop (M1).** `App` and modules with a validated module graph, the fixed phases on
-`pragma_ecs` schedules with exclusive steps and a sequential render stage, events updated once
-per frame, time and clocks, the fixed step with three overrun policies, `FrameInput`, the headless
-runner and the runner hook, the `RuntimeReport` skeleton. Every frame is deterministic on any
-worker count (`examples/runtime_sim`, golden hashes in CI) and a warm frame allocates nothing.
-Next: fault tolerance (M2) and, for the editor slice, transforms (M3). See the
-[roadmap](docs/roadmap.md).
+**0.2.0 — E1 of the editor slice.** On top of M1 (the loop: `App` and modules with a validated
+module graph, the fixed phases on `pragma_ecs` schedules with exclusive steps and a sequential
+render stage, events updated once per frame, time and clocks, the fixed step, the headless runner,
+the `RuntimeReport` skeleton): the transform hierarchy — `Transform`, `GlobalTransform`,
+`Parent`, `Children`, hierarchy commands that cannot build a cycle, parallel propagation from
+what changed, `TransformModule` on `pragma_math`; the runner hook pragma.engine's platform runner
+uses — the runner's events in `FrameInput`, suspend/resume, single steps while paused, the data
+directory; every module callback's panic caught; a first `TestApp`. Every frame is deterministic
+on any worker count and a warm frame allocates nothing. Next: E3–E4 for the editor (the type
+registry, scenes) and fault tolerance (M2). See the [roadmap](docs/roadmap.md).
 
 ## The pragma ecosystem
 

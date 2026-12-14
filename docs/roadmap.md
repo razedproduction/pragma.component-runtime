@@ -12,17 +12,21 @@ the hierarchy part of M3 and the registry and scene part of M4, pulled ahead of 
 
 Legend: ✅ done · 🚧 in progress · 📋 planned
 
+**Versions.** Every completed step of the editor slice and every completed milestone is the next
+minor release (DECISIONS #49): 0.1.0 = M1 (E0), 0.2.0 = E1. "next" in the table is the minor
+version after the last release when the milestone completes.
+
 | Milestone | Version | Essence | Status |
 |---|---|---|---|
 | M0 | 0.0.1 | Repository foundation and design | ✅ |
 | M1 | 0.1.0 | The loop: `App`, modules and their graph, phases on `pragma_ecs` schedules, time and clocks, fixed step, headless runner, `RuntimeReport`, determinism, allocation-free frame | ✅ |
-| M2 | 0.2.0 | Fault tolerance: attribution, circuit breaker, quarantine, recovery policies, hang monitor, crash reports, sentinel and safe mode, bounded shutdown, fault injection | 📋 |
-| M3 | 0.3.0 | Transforms and states: the hierarchy, propagation, floating origin, interpolation; app states | 📋 |
-| M4 | 0.4.0 | Scenes: type registry, migrations, text and binary encodings, prefabs, instantiation, snapshots, record and replay | 📋 |
-| M5 | 0.5.0 | Settings, pacing and diagnostics: the settings registry and layers, frame pacing modes, budgets and degradation, `tracing`/`puffin`, `Health` | 📋 |
-| M6 | 0.6.0 | Engine support I: the runner hook, suspend/resume, async results and hot reload through `FrameInput` — what pragma.engine's platform, input and assets modules need | 📋 |
-| M7 | 0.7.0 | Engine support II: the render stage as a task, pipelined frames, fault forwarding from component reports — what pragma.engine's renderer, physics, audio and UI modules need | 📋 |
-| M8 | 0.8.0 | Hardening: fuzzing (module graph, scenes, settings, replays), soak tests with random faults, bench gate, semver checks | 📋 |
+| M2 | next | Fault tolerance: attribution, circuit breaker, quarantine, recovery policies, hang monitor, crash reports, sentinel and safe mode, bounded shutdown, fault injection | 🚧 (module callbacks caught, E1) |
+| M3 | next | Transforms and states: the hierarchy, propagation, floating origin, interpolation; app states | 🚧 (hierarchy and propagation, E1) |
+| M4 | next | Scenes: type registry, migrations, text and binary encodings, prefabs, instantiation, snapshots, record and replay | 📋 |
+| M5 | next | Settings, pacing and diagnostics: the settings registry and layers, frame pacing modes, budgets and degradation, `tracing`/`puffin`, `Health` | 📋 |
+| M6 | next | Engine support I: the runner hook, suspend/resume, async results and hot reload through `FrameInput` — what pragma.engine's platform, input and assets modules need | 🚧 (the runner hook, E1) |
+| M7 | next | Engine support II: the render stage as a task, pipelined frames, fault forwarding from component reports — what pragma.engine's renderer, physics, audio and UI modules need | 📋 |
+| M8 | next | Hardening: fuzzing (module graph, scenes, settings, replays), soak tests with random faults, bench gate, semver checks | 📋 |
 | M9 | 1.0.0 | Stable API, publication | 📋 |
 
 Milestones also depend on other repositories (DECISIONS #35, [integration.md](integration.md)):
@@ -95,7 +99,8 @@ Wants pragma_ecs E2, E3 and pragma.core C1; each has a fallback (integration.md 
       mode (#20)
 - [ ] Shutdown with `stop_timeout` / `stop_timeout_fatal` (#32); bounded queues with overflow
       counters (#19); supervisor decisions recorded as `ControlEvent`s (#28)
-- [ ] `pragma_runtime_test`: `TestApp` and every injection of fault-tolerance §5
+- [ ] `pragma_runtime_test`: `TestApp` (the frame-driving part since E1) and every injection of
+      fault-tolerance §5
 - [ ] `runtime_sim --faults`: a deterministic fault script; hashes still equal on 1/2/N workers
 
 **Done when:** every row of fault-tolerance §2 has a passing injection test; a child-process test
@@ -104,17 +109,18 @@ documented fatal paths.
 
 ## M3 — Transforms and states (0.3.0)
 
-- [ ] `Transform`, `GlobalTransform`, `Parent`, `Children`; the private `math` module (#22)
-- [ ] Hierarchy commands with cycle and depth checks; `Parent`/`Children` without public
-      constructors (#21)
-- [ ] Propagation as an exclusive step from the changed set (a kept `Query` with `Changed<T>`);
-      orphans of plain despawns detached (pragma_ecs E4 or a per-frame parent check);
-      parallel subtrees; iterative walk
+- [x] `Transform`, `GlobalTransform`, `Parent`, `Children`; `pragma_math` 0.3 from git instead of
+      the private `math` module (#22, #47) — E1
+- [x] Hierarchy commands with cycle and depth checks; `Parent`/`Children` without public
+      constructors (#21, #47) — E1
+- [x] Propagation as an exclusive step from the changed set (a kept `Query` with `Changed<T>`);
+      orphans of plain despawns detached (the per-frame parent check until pragma_ecs E4);
+      parallel subtrees; iterative walk (#47) — E1
 - [ ] Floating origin and its event; `Interpolate` with `alpha`
 - [ ] App states: `State<S>`, `NextState<S>`, `on_enter`/`on_exit`, `run_in` through the enable
       flag (#25)
-- [ ] Tests: propagation against a sequential recursive oracle; random command sequences never
-      build a cycle; benchmarks of propagation (static level, 10% moving, deep chains)
+- [x] Tests: propagation against a sequential recursive oracle; random command sequences never
+      build a cycle; benchmarks of propagation (static level, 10% moving, deep chains) — E1
 
 ## M4 — Scenes, record and replay (0.4.0)
 
@@ -140,8 +146,9 @@ documented fatal paths.
 The integration modules themselves are pragma.engine's (DECISIONS #36); this milestone is what
 they need from the runtime.
 
-- [ ] The runner hook: an external runner on the main thread builds `FrameInput` and calls
-      `app.frame`; suspend/resume; `data_dir` given by the runner
+- [x] The runner hook: an external runner on the main thread builds `FrameInput` (with its own
+      events, `FrameInput::events`) and calls `app.frame`; suspend/resume; `data_dir` given by
+      the runner; single steps while paused (#48) — E1
 - [ ] Async results by request id through `FrameInput`; hot reload notifications applied in
       `First` (#31)
 - [ ] `runtime_sim` driven through a test runner that behaves like the platform runner
@@ -160,9 +167,10 @@ they need from the runtime.
 Pulled ahead for stage E0–E4 of pragma.engine's roadmap; each item keeps the final public API.
 
 - [x] E0: M1 complete (0.1.0)
-- [ ] E1: from M3, `Transform`, `GlobalTransform`, `Parent`, `Children`, hierarchy commands,
-      propagation (floating origin and interpolation later); panics in module callbacks caught
-      (the rest of M2 later); the runner hook of M6
+- [x] E1 (0.2.0): from M3, `Transform`, `GlobalTransform`, `Parent`, `Children`, hierarchy
+      commands, propagation (floating origin and interpolation later); panics in module
+      callbacks caught (the rest of M2 later); the runner hook of M6; a first `TestApp`
+      (DECISIONS #47–#49)
 - [ ] E3: **the reflection ADR** (pragma.engine DECISIONS #7): `TypeRegistry` (#23) with field
       enumeration and typed field access and a derive macro, one mechanism for scenes, the
       editor's inspector and the UI property grid; then the registry from M4

@@ -4,7 +4,10 @@ The format is [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versioni
 
 ## [Unreleased]
 
-E1 of the editor slice.
+## [0.2.0] - 2026-12-14
+
+E1 of the editor slice: the hierarchy part of M3, panics in every module callback caught (from
+M2), the runner hook (from M6).
 
 ### Added
 
@@ -19,9 +22,27 @@ E1 of the editor slice.
   `transform` feature.
 - `pragma_math` 0.3 (from git, pinned, DECISIONS #47), re-exported as
   `pragma_runtime_transform::math`.
+- **The runner hook** (DECISIONS #48): `FrameInput::events` (`ExternalEvents`), the runner's
+  events of any type delivered into `Events<T>` before `First`; `ControlEvent::Suspend` /
+  `Resume` with `Lifecycle::Suspended` and `SuspendPolicy` (`Pause`, `Run`; no render stage
+  while suspended); `ControlEvent::Step(n)`, single fixed steps while paused, at most
+  `max_steps_per_frame` per frame; `AppConfig::with_data_dir`, `App::set_data_dir`,
+  `Runner::data_dir` and the `DataDir` resource; `FrameTime::suspended`, `FrameTime::stepped`,
+  `RuntimeReport::dropped_events`.
+- A panic in `Module::name`, `dependencies` or `criticality` is
+  `RuntimeError::ModulePanicked` with the new `Callback::Describe`; each is read once at build.
+- `pragma_runtime_test`: `TestApp` (frames on a manual clock with scripted input),
+  `compare_workers`, `StableHasher`, `hash_transforms`, `TestError`.
 - Tests: random hierarchy commands never build a cycle or break `Parent`/`Children`, rejected
-  commands change nothing; propagation against a recursive oracle on 1 and 4 workers;
+  commands change nothing; propagation against a recursive oracle on 1 and 4 workers; the
+  hierarchy in whole frames hashes the same on 1, 2 and 4 workers; the runner hook; the
+  allocation test covers the hierarchy, runner events, suspend and steps;
   `benches/propagation.rs`.
+
+### Changed
+
+- Versions: each completed editor-slice step or milestone is the next minor release; the
+  roadmap's table no longer fixes a version per milestone (DECISIONS #49).
 
 ## [0.1.0] - 2026-12-10
 

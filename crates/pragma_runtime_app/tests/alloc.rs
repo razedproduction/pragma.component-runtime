@@ -98,11 +98,15 @@ impl Module for Mover {
                 let shift = cursor.read().map(|c| c.0).sum::<f32>();
                 let frame = time.frame.get();
                 for (i, mut node) in nodes.iter_mut()?.enumerate() {
-                    if (i as u64 + frame) % 10 == 0 {
+                    if (i as u64 + frame).is_multiple_of(10) {
                         node.translation.x += shift;
                     }
                 }
-                let parent = if frame % 2 == 0 { rig.a } else { rig.b };
+                let parent = if frame.is_multiple_of(2) {
+                    rig.a
+                } else {
+                    rig.b
+                };
                 hierarchy.send(HierarchyCommand::set_parent(rig.child, parent))?;
                 Ok(())
             },

@@ -1,6 +1,6 @@
 //! The foundation of the pragma runtime.
 //!
-//! **Status: M1, the loop.** This crate holds what modules and the app share, so that a module
+//! **Status: 0.2.0 (M1, the loop, and E1 of the editor slice).** This crate holds what modules and the app share, so that a module
 //! depends on this crate alone (`docs/architecture.md` §2, DECISIONS #9):
 //!
 //! - **The module contract**: the [`Module`] trait, [`Dependency`], [`Criticality`], and the
