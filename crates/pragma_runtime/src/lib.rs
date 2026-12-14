@@ -77,12 +77,14 @@ pub mod prelude {
         Commands, EcsError, Entity, EventReader, EventWriter, Query, Res, ResMut, View, World,
     };
     pub use pragma_runtime_app::core::{
-        AppExit, AsyncResult, AsyncResults, BuildCx, Clock, ControlEvent, Criticality, Dependency,
-        FixedTime, FrameInput, FrameTime, Lifecycle, ManualClock, Module, OverrunPolicy, Phase,
-        RenderInput, RenderOutcome, RequestId, RuntimeError, RuntimeReport, StartCx, StopCx,
-        SystemClock, TimeConfig, TimeControl,
+        AppExit, AsyncResult, AsyncResults, BuildCx, Clock, ControlEvent, Criticality, DataDir,
+        Dependency, ExternalEvents, FixedTime, FrameInput, FrameTime, Lifecycle, ManualClock,
+        Module, OverrunPolicy, Phase, RenderInput, RenderOutcome, RequestId, RuntimeError,
+        RuntimeReport, StartCx, StopCx, SystemClock, TimeConfig, TimeControl,
     };
-    pub use pragma_runtime_app::{App, AppBuilder, AppConfig, HeadlessRunner, RunSummary, Runner};
+    pub use pragma_runtime_app::{
+        App, AppBuilder, AppConfig, HeadlessRunner, RunSummary, Runner, SuspendPolicy,
+    };
 
     #[cfg(feature = "transform")]
     pub use pragma_runtime_transform::math::{Affine3, Quat, Vec3};

@@ -180,6 +180,9 @@ pub struct RuntimeReport {
     pub unclaimed_results: u32,
     /// Render buffers the world no longer had at the render stage.
     pub missing_buffers: u32,
+    /// Runner events ([`FrameInput::events`](crate::FrameInput::events)) the world could not
+    /// take this frame (out of memory).
+    pub dropped_events: u32,
     /// One line per module, in module order.
     pub modules: Vec<ModuleReport>,
     /// Totals since start.
@@ -244,6 +247,7 @@ impl RuntimeReport {
             faults_dropped: 0,
             unclaimed_results: 0,
             missing_buffers: 0,
+            dropped_events: 0,
             modules: lines,
             totals: ReportTotals::default(),
         })
@@ -277,6 +281,7 @@ impl RuntimeReport {
         self.faults_dropped = 0;
         self.unclaimed_results = 0;
         self.missing_buffers = 0;
+        self.dropped_events = 0;
         for module in &mut self.modules {
             module.time = Duration::ZERO;
             module.faults = 0;

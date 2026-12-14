@@ -43,7 +43,7 @@ pub mod graph;
 mod runner;
 
 pub use app::{App, AppBuilder};
-pub use config::AppConfig;
+pub use config::{AppConfig, SuspendPolicy};
 pub use fixed::{FixedStep, StepPlan};
 pub use runner::{HeadlessRunner, RunSummary, Runner};
 

@@ -1,6 +1,7 @@
 //! `App` and `AppBuilder` (DECISIONS #2, #9, #10).
 
 use std::fmt;
+use std::panic::{self, AssertUnwindSafe};
 use std::time::Duration;
 
 use crate::config::AppConfig;
@@ -9,13 +10,52 @@ use crate::core::pragma_core::jobs::ThreadPool;
 use crate::core::pragma_core::tasks::Executor;
 use crate::core::pragma_ecs::{EventCursor, Events, Res, Schedule, World};
 use crate::core::{
-    AppExit, AsyncResults, BuildCx, Callback, Criticality, FaultRecord, FixedTime, FrameTime,
-    Lifecycle, Module, ModuleId, ModuleState, PerPhase, Registered, Registry, RenderInput,
-    RenderTaskEntry, ReportTotals, RuntimeError, RuntimeReport, StepEntry, SystemTable,
-    TimeControl, call_module, validate_name,
+    AppExit, AsyncResults, BuildCx, Callback, Criticality, Dependency, FaultRecord, FixedTime,
+    FrameTime, Lifecycle, Module, ModuleId, ModuleState, PerPhase, Registered, Registry,
+    RenderInput, RenderTaskEntry, ReportTotals, RuntimeError, RuntimeReport, StepEntry,
+    SystemTable, TimeControl, call_module, panic_message, validate_name,
 };
 use crate::fixed::FixedStep;
 use crate::graph::{ModuleNode, module_order};
+
+/// What a module says about itself, read once at build.
+struct Description {
+    name: &'static str,
+    dependencies: Vec<Dependency>,
+    criticality: Criticality,
+}
+
+/// Reads a module's name, dependencies and criticality, catching a panic in any of them
+/// ([`Callback::Describe`]).
+fn describe(module: &dyn Module) -> Result<Description, RuntimeError> {
+    let name = panic::catch_unwind(AssertUnwindSafe(|| module.name())).map_err(|payload| {
+        RuntimeError::ModulePanicked {
+            module: "<unnamed>",
+            callback: Callback::Describe,
+            message: panic_message(payload.as_ref()),
+        }
+    })?;
+    call_module(name, Callback::Describe, || {
+        let declared = module.dependencies();
+        let mut dependencies = Vec::new();
+        dependencies
+            .try_reserve(declared.len())
+            .map_err(|_| RuntimeError::OutOfMemory {
+                what: "the module graph",
+            })?;
+        dependencies.extend_from_slice(declared);
+        Ok(Description {
+            name,
+            dependencies,
+            criticality: module.criticality(),
+        })
+    })
+    .map_err(|error| match error {
+        // The describing calls cannot fail on their own; only a panic or the copy can.
+        RuntimeError::ModuleFailed { source, .. } => *source,
+        other => other,
+    })
+}
 
 /// A module of a built app with what the app tracks about it.
 pub(crate) struct ModuleSlot {
@@ -185,20 +225,30 @@ impl AppBuilder {
             executor,
             pool,
         } = self;
+        // Every module describes itself once; a panic there is the module's fault, not a crash
+        // of the builder (fault-tolerance RT1).
+        let mut descriptions = Vec::new();
+        descriptions
+            .try_reserve(modules.len())
+            .map_err(|_| RuntimeError::OutOfMemory {
+                what: "the module graph",
+            })?;
         for module in &modules {
-            let name = module.name();
-            validate_name(name, name)?;
+            descriptions.push(describe(module.as_ref())?);
+        }
+        for description in &descriptions {
+            validate_name(description.name, description.name)?;
         }
         let order = {
             let mut nodes = Vec::new();
             nodes
-                .try_reserve(modules.len())
+                .try_reserve(descriptions.len())
                 .map_err(|_| RuntimeError::OutOfMemory {
                     what: "the module graph",
                 })?;
-            nodes.extend(modules.iter().map(|m| ModuleNode {
-                name: m.name(),
-                dependencies: m.dependencies(),
+            nodes.extend(descriptions.iter().map(|d| ModuleNode {
+                name: d.name,
+                dependencies: &d.dependencies,
             }));
             module_order(&nodes)?
         };
@@ -211,10 +261,13 @@ impl AppBuilder {
                 what: "the module list",
             })?;
         for index in order {
-            if let Some(module) = unordered.get_mut(index).and_then(Option::take) {
+            if let (Some(module), Some(description)) = (
+                unordered.get_mut(index).and_then(Option::take),
+                descriptions.get(index),
+            ) {
                 slots.push(ModuleSlot {
-                    name: module.name(),
-                    criticality: module.criticality(),
+                    name: description.name,
+                    criticality: description.criticality,
                     state: ModuleState::Built,
                     module,
                 });
@@ -285,6 +338,7 @@ impl AppBuilder {
             elapsed: Duration::ZERO,
             exit_cursor: EventCursor::default(),
             exit_requested: false,
+            pending_steps: 0,
             lifecycle: Lifecycle::Built,
             config,
             world,
@@ -333,6 +387,8 @@ pub struct App {
     pub(crate) elapsed: Duration,
     pub(crate) exit_cursor: EventCursor<AppExit>,
     pub(crate) exit_requested: bool,
+    /// Fixed steps asked for by `ControlEvent::Step` and not run yet.
+    pub(crate) pending_steps: u32,
     pub(crate) lifecycle: Lifecycle,
     pub(crate) config: AppConfig,
     pub(crate) world: World,
@@ -344,7 +400,7 @@ impl Drop for App {
     /// A running app is stopped in order (DECISIONS #10): every started module's `stop` runs in
     /// reverse order.
     fn drop(&mut self) {
-        if self.lifecycle == Lifecycle::Running {
+        if matches!(self.lifecycle, Lifecycle::Running | Lifecycle::Suspended) {
             let _ = self.stop();
         }
     }
@@ -558,6 +614,72 @@ impl App {
     /// ```
     pub fn request_exit(&mut self) {
         self.exit_requested = true;
+    }
+
+    /// Where the app keeps its files: [`AppConfig::data_dir`], or what
+    /// [`set_data_dir`](Self::set_data_dir) put there before the start. From the start on it is
+    /// also the [`DataDir`](crate::core::DataDir) resource.
+    ///
+    /// ```
+    /// use std::path::Path;
+    /// use pragma_runtime_app::{App, AppConfig};
+    /// let app = App::builder(AppConfig::default().with_workers(1).with_data_dir("d"))?.build()?;
+    /// assert_eq!(app.data_dir(), Path::new("d"));
+    /// # Ok::<(), pragma_runtime_app::core::RuntimeError>(())
+    /// ```
+    #[must_use]
+    pub fn data_dir(&self) -> &std::path::Path {
+        self.config.data_dir()
+    }
+
+    /// Sets the data directory: what a runner that knows the OS's per-user directory does
+    /// before the app starts ([`Runner::data_dir`](crate::Runner::data_dir), DECISIONS #20,
+    /// #36).
+    ///
+    /// ```
+    /// use std::path::Path;
+    /// use pragma_runtime_app::{App, AppConfig};
+    /// use pragma_runtime_app::core::DataDir;
+    ///
+    /// let mut app = App::builder(AppConfig::default().with_workers(1))?.build()?;
+    /// app.set_data_dir("/home/player/.local/share/game")?;
+    /// app.start()?;
+    /// assert_eq!(app.world().resource::<DataDir>().map(|d| d.path().to_owned()), Some("/home/player/.local/share/game".into()));
+    /// assert!(app.set_data_dir("elsewhere").is_err()); // too late
+    /// # Ok::<(), pragma_runtime_app::core::RuntimeError>(())
+    /// ```
+    ///
+    /// # Errors
+    ///
+    /// [`RuntimeError::InvalidState`] once the app has started.
+    pub fn set_data_dir(&mut self, dir: impl Into<std::path::PathBuf>) -> Result<(), RuntimeError> {
+        if self.lifecycle != Lifecycle::Built {
+            return Err(RuntimeError::InvalidState {
+                operation: "set_data_dir",
+                state: self.lifecycle,
+            });
+        }
+        self.config.set_data_dir(crate::core::DataDir::new(dir));
+        Ok(())
+    }
+
+    /// Whether the app is suspended ([`Lifecycle::Suspended`]).
+    ///
+    /// ```
+    /// use pragma_runtime_app::{App, AppConfig};
+    /// use pragma_runtime_app::core::{ControlEvent, FrameInput};
+    ///
+    /// let mut app = App::builder(AppConfig::default().with_workers(1))?.build()?;
+    /// app.start()?;
+    /// let mut input = FrameInput::new();
+    /// input.control.push(ControlEvent::Suspend);
+    /// app.frame(&mut input)?;
+    /// assert!(app.is_suspended());
+    /// # Ok::<(), pragma_runtime_app::core::RuntimeError>(())
+    /// ```
+    #[must_use]
+    pub fn is_suspended(&self) -> bool {
+        self.lifecycle == Lifecycle::Suspended
     }
 
     /// The engine's async executor.

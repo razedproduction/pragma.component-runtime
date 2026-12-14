@@ -1,6 +1,7 @@
 //! Runners: what drives frames (`docs/architecture.md` §14, DECISIONS #36).
 
 use std::fmt;
+use std::path::PathBuf;
 
 use crate::app::App;
 use crate::core::{Clock, FrameInput, ManualClock, RuntimeError, SystemClock};
@@ -91,6 +92,34 @@ pub trait Runner {
     ///
     /// The errors of [`App::frame`] (an app that is not running), or the runner's own.
     fn run(self, app: &mut App) -> Result<RunSummary, RuntimeError>;
+
+    /// The directory the app should keep its files in, if the runner knows it (the platform
+    /// runner knows the OS's per-user directory). [`App::run`] sets it before starting the app;
+    /// the default is `None`, which keeps [`AppConfig::data_dir`](crate::AppConfig::data_dir).
+    ///
+    /// ```
+    /// use std::path::PathBuf;
+    /// use pragma_runtime_app::{App, AppConfig, HeadlessRunner, RunSummary, Runner};
+    /// use pragma_runtime_app::core::RuntimeError;
+    ///
+    /// struct Platform(HeadlessRunner);
+    /// impl Runner for Platform {
+    ///     fn run(self, app: &mut App) -> Result<RunSummary, RuntimeError> {
+    ///         self.0.run(app)
+    ///     }
+    ///     fn data_dir(&self) -> Option<PathBuf> {
+    ///         Some(PathBuf::from("per-user"))
+    ///     }
+    /// }
+    ///
+    /// let mut app = App::builder(AppConfig::default().with_workers(1))?.build()?;
+    /// app.run(Platform(HeadlessRunner::frames(1)))?;
+    /// assert_eq!(app.data_dir(), std::path::Path::new("per-user"));
+    /// # Ok::<(), RuntimeError>(())
+    /// ```
+    fn data_dir(&self) -> Option<PathBuf> {
+        None
+    }
 }
 
 /// A hook that edits each frame's input: `(frame index, input)`.

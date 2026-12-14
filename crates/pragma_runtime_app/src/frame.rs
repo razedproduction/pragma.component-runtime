@@ -5,13 +5,15 @@ use std::panic::{self, AssertUnwindSafe};
 use std::time::{Duration, Instant};
 
 use crate::app::{App, ModuleSlot};
+use crate::config::SuspendPolicy;
 use crate::core::pragma_core::base::Tick;
 use crate::core::pragma_core::jobs::ThreadPool;
 use crate::core::pragma_ecs::{EcsError, Events, World};
 use crate::core::{
-    AppExit, AsyncResults, Callback, ControlEvent, Criticality, FaultRecord, FaultUnit, FixedTime,
-    FrameInput, FrameTime, Lifecycle, ModuleId, ModuleState, Phase, RuntimeError, RuntimeReport,
-    StartCx, StepEntry, StopCx, SystemTable, TimeControl, call_module, panic_message,
+    AppExit, AsyncResults, Callback, ControlEvent, Criticality, DataDir, FaultRecord, FaultUnit,
+    FixedTime, FrameInput, FrameTime, Lifecycle, ModuleId, ModuleState, Phase, RuntimeError,
+    RuntimeReport, StartCx, StepEntry, StopCx, SystemTable, TimeControl, call_module,
+    panic_message,
 };
 use crate::runner::{RunSummary, Runner};
 
@@ -143,6 +145,13 @@ impl App {
                 state: self.lifecycle,
             });
         }
+        let dir = DataDir::new(self.config.data_dir());
+        match self.world.resource_mut::<DataDir>() {
+            Some(stored) => *stored = dir,
+            None => {
+                self.world.insert_resource(dir);
+            }
+        }
         for index in 0..self.modules.len() {
             let id = module_id(index);
             let Some(slot) = self.modules.get_mut(index) else {
@@ -195,7 +204,7 @@ impl App {
     /// [`lifecycle_faults`](Self::lifecycle_faults)).
     pub fn stop(&mut self) -> Result<(), RuntimeError> {
         let result = match self.lifecycle {
-            Lifecycle::Running => self.stop_modules(),
+            Lifecycle::Running | Lifecycle::Suspended => self.stop_modules(),
             _ => Ok(()),
         };
         self.lifecycle = Lifecycle::Stopped;
@@ -292,7 +301,7 @@ impl App {
     /// [`RuntimeError::InvalidState`] unless the app is running. Faults inside the frame are not
     /// errors: they are in the report.
     pub fn frame(&mut self, input: &mut FrameInput) -> Result<(), RuntimeError> {
-        if self.lifecycle != Lifecycle::Running {
+        if !matches!(self.lifecycle, Lifecycle::Running | Lifecycle::Suspended) {
             return Err(RuntimeError::InvalidState {
                 operation: "frame",
                 state: self.lifecycle,
@@ -332,6 +341,11 @@ impl App {
                 ControlEvent::Exit => self.exit_requested = true,
                 ControlEvent::SetTimeScale(scale) => control.scale = scale,
                 ControlEvent::SetPaused(paused) => control.paused = paused,
+                ControlEvent::Step(steps) => {
+                    self.pending_steps = self.pending_steps.saturating_add(steps);
+                }
+                ControlEvent::Suspend => self.lifecycle = Lifecycle::Suspended,
+                ControlEvent::Resume => self.lifecycle = Lifecycle::Running,
                 // The supervisor's decisions join in M2, with their handling here.
                 _ => {}
             }
@@ -342,9 +356,28 @@ impl App {
                 self.world.insert_resource(control);
             }
         }
+        let dropped_events = input.events.deliver(&mut self.world);
+        self.report.dropped_events = u32::try_from(dropped_events).unwrap_or(u32::MAX);
+        let suspended = self.lifecycle == Lifecycle::Suspended;
+        let mut effective = control;
+        if suspended && self.config.suspend() == SuspendPolicy::Pause {
+            effective.paused = true;
+        }
         let real_delta = input.now.saturating_sub(self.last_now);
         self.last_now = self.last_now.max(input.now);
-        let plan = self.fixed.advance(real_delta, control);
+        let mut plan = self.fixed.advance(real_delta, effective);
+        // Single steps while paused (ControlEvent::Step), bounded per frame.
+        let mut stepped = 0_u32;
+        if effective.paused {
+            stepped = self
+                .pending_steps
+                .min(self.fixed.config().max_steps_per_frame());
+            self.pending_steps = self.pending_steps.saturating_sub(stepped);
+            plan.steps = plan.steps.saturating_add(stepped);
+            plan.delta = self.fixed.config().fixed_dt().saturating_mul(stepped);
+        } else {
+            self.pending_steps = 0;
+        }
         self.elapsed = self.elapsed.saturating_add(plan.delta);
         let frame_time = {
             let mut time = FrameTime::default();
@@ -353,7 +386,9 @@ impl App {
             time.delta = plan.delta;
             time.elapsed = self.elapsed;
             time.scale = control.effective_scale();
-            time.paused = control.paused;
+            time.paused = effective.paused;
+            time.suspended = suspended;
+            time.stepped = stepped;
             time.clamped = plan.clamped;
             time
         };
@@ -399,7 +434,9 @@ impl App {
         self.phase(Phase::Update);
         self.phase(Phase::PostUpdate);
         self.phase(Phase::Extract);
-        self.render_stage();
+        if !suspended {
+            self.render_stage();
+        }
         self.phase(Phase::Last);
 
         // 3. The end of the frame: exit requests, events, the report.
@@ -512,6 +549,9 @@ impl App {
     /// The errors of [`start`](Self::start), of the runner, then of [`stop`](Self::stop).
     pub fn run(&mut self, runner: impl Runner) -> Result<RunSummary, RuntimeError> {
         if self.lifecycle == Lifecycle::Built {
+            if let Some(dir) = runner.data_dir() {
+                self.set_data_dir(dir)?;
+            }
             self.start()?;
         }
         let result = runner.run(self);

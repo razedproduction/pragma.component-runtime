@@ -7,7 +7,12 @@
 //! `tests/oom.rs`): the only `unsafe` in the repository, in test code that never reaches the
 //! library.
 // Test code: a panic is a test failure.
-#![allow(clippy::unwrap_used, clippy::arithmetic_side_effects)]
+#![allow(
+    clippy::unwrap_used,
+    clippy::arithmetic_side_effects,
+    clippy::indexing_slicing,
+    clippy::cast_precision_loss
+)]
 
 use std::alloc::{GlobalAlloc, Layout, System};
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
@@ -15,13 +20,16 @@ use std::time::Duration;
 
 use pragma_runtime_app::core::pragma_core::prelude::ThreadPool;
 use pragma_runtime_app::core::pragma_ecs::{
-    EcsError, EventReader, EventWriter, Res, ResMut, View, World,
+    EcsError, Entity, EventReader, EventWriter, Res, ResMut, View, World,
 };
 use pragma_runtime_app::core::{
     BuildCx, ControlEvent, FixedTime, FrameInput, FrameTime, Module, Phase, RenderInput,
     RenderOutcome, RuntimeError, TimeConfig,
 };
 use pragma_runtime_app::{App, AppConfig};
+use pragma_runtime_transform::{
+    HierarchyCommand, Transform, TransformModule, TransformReport, set_parent,
+};
 
 /// The system allocator, counting allocations (on every thread) while `COUNTING` is raised.
 struct Counting;
@@ -66,6 +74,48 @@ struct Hit(u32);
 struct Score(u64);
 #[derive(Default)]
 struct Sprites(Vec<f32>);
+
+/// A runner's event, sent every frame.
+struct Cursor(f32);
+
+/// Moves a tenth of the hierarchy every frame and moves one child between two parents.
+struct Mover;
+
+impl Module for Mover {
+    fn name(&self) -> &'static str {
+        "mover"
+    }
+    fn build(&mut self, cx: &mut BuildCx<'_>) -> Result<(), RuntimeError> {
+        cx.add_system(
+            Phase::Update,
+            "move",
+            |mut nodes: View<&mut Transform>,
+             time: Res<FrameTime>,
+             mut cursor: EventReader<Cursor>,
+             mut hierarchy: EventWriter<HierarchyCommand>,
+             rig: Res<Rig>|
+             -> Result<(), EcsError> {
+                let shift = cursor.read().map(|c| c.0).sum::<f32>();
+                let frame = time.frame.get();
+                for (i, mut node) in nodes.iter_mut()?.enumerate() {
+                    if (i as u64 + frame) % 10 == 0 {
+                        node.translation.x += shift;
+                    }
+                }
+                let parent = if frame % 2 == 0 { rig.a } else { rig.b };
+                hierarchy.send(HierarchyCommand::set_parent(rig.child, parent))?;
+                Ok(())
+            },
+        )?;
+        Ok(())
+    }
+}
+
+struct Rig {
+    a: Entity,
+    b: Entity,
+    child: Entity,
+}
 
 /// A module that uses everything a frame offers.
 struct Busy;
@@ -144,9 +194,19 @@ fn frames(app: &mut App, input: &mut FrameInput, now: &mut Duration, count: u64)
         if frame % 50 == 10 {
             input.control.push(ControlEvent::SetPaused(true));
         }
+        if frame % 50 == 11 {
+            input.control.push(ControlEvent::Step(2));
+        }
         if frame % 50 == 12 {
             input.control.push(ControlEvent::SetPaused(false));
         }
+        if frame % 50 == 20 {
+            input.control.push(ControlEvent::Suspend);
+        }
+        if frame % 50 == 23 {
+            input.control.push(ControlEvent::Resume);
+        }
+        input.events.send(Cursor(0.5)).unwrap();
         app.frame(input).unwrap();
     }
 }
@@ -171,6 +231,10 @@ fn a_warm_frame_allocates_nothing() {
             .unwrap()
             .module(Busy)
             .unwrap()
+            .module(TransformModule::default())
+            .unwrap()
+            .module(Mover)
+            .unwrap()
             .build()
             .unwrap();
         for i in 0..1000 {
@@ -178,6 +242,27 @@ fn a_warm_frame_allocates_nothing() {
                 .spawn_bundle((Position(i as f32 / 10.0), Velocity(50.0)))
                 .unwrap();
         }
+        // A hierarchy: 100 parents of 9 children each, and a child that changes parents.
+        let world = app.world_mut();
+        let mut parents = Vec::new();
+        for p in 0..100 {
+            let parent = world
+                .spawn_bundle((Transform::from_xyz(p as f32, 0.0, 0.0),))
+                .unwrap();
+            parents.push(parent);
+            for c in 0..9 {
+                let child = world
+                    .spawn_bundle((Transform::from_xyz(0.0, c as f32, 0.0),))
+                    .unwrap();
+                set_parent(world, child, parent).unwrap();
+            }
+        }
+        let child = world.spawn_bundle((Transform::IDENTITY,)).unwrap();
+        world.insert_resource(Rig {
+            a: parents[0],
+            b: parents[1],
+            child,
+        });
         app.start().unwrap();
         let mut input = FrameInput::new();
         input.control.reserve(4);
@@ -196,6 +281,8 @@ fn a_warm_frame_allocates_nothing() {
         assert!(report.totals.fixed_steps > 500, "the fixed step ran");
         drop(report);
         assert!(app.world().resource::<Score>().unwrap().0 > 700);
+        let propagated = *app.world().resource::<TransformReport>().unwrap();
+        assert!(propagated.recomputed > 0, "the hierarchy was propagated");
         assert_eq!(
             allocations, 0,
             "{allocations} allocations in 500 warm frames on {workers} workers"

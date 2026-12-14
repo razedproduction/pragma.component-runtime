@@ -16,6 +16,9 @@ publish = false
 pragma_runtime_core = { workspace = true }
 
 [dev-dependencies]
+# Only the allocation test of a warm frame with the hierarchy; the transform crate does not
+# depend on the app, so there is no cycle.
+pragma_runtime_transform = { workspace = true }
 proptest = { workspace = true }
 criterion = { workspace = true }
 

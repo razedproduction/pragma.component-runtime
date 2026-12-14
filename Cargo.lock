@@ -674,6 +674,7 @@ version = "0.1.0"
 dependencies = [
  "criterion",
  "pragma_runtime_core",
+ "pragma_runtime_transform",
  "proptest",
 ]
 

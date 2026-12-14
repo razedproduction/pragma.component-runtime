@@ -60,7 +60,10 @@ mod time;
 
 pub use context::{BuildCx, StartCx, StopCx, SystemOrder, validate_name};
 pub use error::{Callback, Lifecycle, RuntimeError};
-pub use input::{AppExit, AsyncResult, AsyncResults, ControlEvent, FrameInput, RequestId};
+pub use input::{
+    AppExit, AsyncResult, AsyncResults, ControlEvent, DataDir, ExternalEvents, FrameInput,
+    RequestId,
+};
 pub use module::{
     Criticality, Dependency, DependencyKind, Module, ModuleId, ModuleState, call_module,
     panic_message,
