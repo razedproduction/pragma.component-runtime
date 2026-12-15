@@ -34,9 +34,10 @@ game                        gameplay modules and systems, content
 pragma.engine               integration modules: platform, input, assets,          (DECISIONS #36)
                             renderer, physics, audio, ui
 pragma_runtime              facade: features `transform`, `scene`                  <- this repository
-  ├─ pragma_runtime_scene   type registry, scenes, prefabs, snapshots
-  ├─ pragma_runtime_app     App, module graph, frame loop, fixed step, states, supervisor
+  ├─ pragma_runtime_scene   scenes, prefabs, snapshots
   ├─ pragma_runtime_transform  transform hierarchy and propagation
+  ├─ pragma_runtime_app     App, module graph, frame loop, fixed step, states, supervisor
+  ├─ pragma_runtime_reflect reflection: Reflect + derive, Value, paths, TypeRegistry
   └─ pragma_runtime_core    Module contract, errors, time, frame input, reports, settings model
 <component>_ecs bridges     ECS components → component commands (renderer M7, UI M8, audio M8)
 pragma_ecs (1.x)            World, components, queries, systems, schedules, commands, events
@@ -58,11 +59,13 @@ thread the runtime starts besides the pool is the hang monitor (§11.4, DECISION
 | Layer | Crate | Contents |
 |---|---|---|
 | 0 | `pragma_runtime_core` | the `Module` trait and the context types `BuildCx`, `StartCx`, `StopCx`; `Phase`; `RuntimeError`; `Clock`, `SystemClock`, `ManualClock`, `FrameTime`, `FixedTime`; `FrameInput`, `ControlEvent`; `RuntimeReport`, `Fault`, `Health`, `Degradation`, warning codes; the settings model; re-exports `pragma_core`, `pragma_ecs` |
+| 0 | `pragma_runtime_reflect_derive` | `#[derive(Reflect)]` (proc-macro; DECISIONS #50) |
+| 1 | `pragma_runtime_reflect` | `Reflect`, `TypeInfo` and `FieldMeta`, `Value`, field paths (`ReflectPath`), `TypeRegistry` with component access by name (§10, DECISIONS #50) |
 | 1 | `pragma_runtime_app` | `App`, `AppBuilder`, the module graph, phase schedules, exclusive steps, the frame loop, fixed step, frame pacing, the render stage and pipelined frames, app states, runners, the supervisor, the hang monitor, crash reports |
-| 1 | `pragma_runtime_transform` | `Transform`, `GlobalTransform`, `Parent`, `Children`, hierarchy commands, the propagation step, floating origin, `TransformModule` |
-| 2 | `pragma_runtime_scene` | `TypeRegistry`, `Scene` data, text and binary encodings, migrations, prefabs, instantiation with entity remapping, snapshots, `SceneModule` |
-| 3 | `pragma_runtime_test` | `TestApp`: headless deterministic frames, scripted input, world hashes, worker-count comparison, fault injection |
-| 4 | `pragma_runtime` | facade: re-exports, features; a prelude from M1 |
+| 2 | `pragma_runtime_transform` | `Transform`, `GlobalTransform`, `Parent`, `Children`, hierarchy commands, the propagation step, floating origin, `TransformModule` |
+| 3 | `pragma_runtime_scene` | `Scene` data, text and binary encodings, migrations, prefabs, instantiation with entity remapping, snapshots, `SceneModule` |
+| 4 | `pragma_runtime_test` | `TestApp`: headless deterministic frames, scripted input, world hashes, worker-count comparison, fault injection |
+| 5 | `pragma_runtime` | facade: re-exports, features; a prelude from M1 |
 | — | (pragma.engine) | the integration modules, one per component, live in the engine repository (DECISIONS #36) |
 
 **The module rule** (DECISIONS #9). The `Module` trait and its context types live in
@@ -383,9 +386,15 @@ app.add_system_to(Update, "game/combat", combat, |c| c.run_in(Game::Playing))?;
 
 ## 10. Scenes and prefabs (M4, DECISIONS #23, #24)
 
-- **Type registry.** A component type that can appear in a scene is registered with a stable
-  name (`"game.Health"`), a version, a serializer and an ordered list of migrations
-  (`v1 → v2 → v3`). Registration is part of a module's `build`.
+- **Type registry** (`pragma_runtime_reflect`, E3, DECISIONS #50). A component type that can
+  appear in a scene is `Reflect` (derived) and registered with a stable name
+  (`"game.Health"`) and a version; migrations (`v1 → v2 → v3`) come with M4. Registration is
+  part of a module's `build` (`TypeRegistry::update`). The same registry serves the editor's
+  inspector and the UI property grid: field enumeration with metadata (ranges, step, hidden,
+  read-only, units, color), values as plain data (`Value`), typed and dynamic access by field
+  path, and the components of an entity by name (`components_of`, `read_field`,
+  `write_field`, which returns the old value for undo). Components are reached through
+  monomorphized `World::get`/`get_mut`/`insert`/`remove`, so no dynamic ECS API is needed.
 - **Scene data** is a list of entities with component values and hierarchy, addressed by
   scene-local ids. Two encodings over one data model (serde, pure Rust): a **text** encoding for
   version control and hand editing, a **binary** one for shipping and fast loads; both carry a

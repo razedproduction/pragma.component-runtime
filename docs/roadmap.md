@@ -13,7 +13,7 @@ the hierarchy part of M3 and the registry and scene part of M4, pulled ahead of 
 Legend: ✅ done · 🚧 in progress · 📋 planned
 
 **Versions.** Every completed step of the editor slice and every completed milestone is the next
-minor release (DECISIONS #49): 0.1.0 = M1 (E0), 0.2.0 = E1. "next" in the table is the minor
+minor release (DECISIONS #49): 0.1.0 = M1 (E0), 0.2.0 = E1, 0.3.0 = E3. "next" in the table is the minor
 version after the last release when the milestone completes.
 
 | Milestone | Version | Essence | Status |
@@ -22,7 +22,7 @@ version after the last release when the milestone completes.
 | M1 | 0.1.0 | The loop: `App`, modules and their graph, phases on `pragma_ecs` schedules, time and clocks, fixed step, headless runner, `RuntimeReport`, determinism, allocation-free frame | ✅ |
 | M2 | next | Fault tolerance: attribution, circuit breaker, quarantine, recovery policies, hang monitor, crash reports, sentinel and safe mode, bounded shutdown, fault injection | 🚧 (module callbacks caught, E1) |
 | M3 | next | Transforms and states: the hierarchy, propagation, floating origin, interpolation; app states | 🚧 (hierarchy and propagation, E1) |
-| M4 | next | Scenes: type registry, migrations, text and binary encodings, prefabs, instantiation, snapshots, record and replay | 📋 |
+| M4 | next | Scenes: type registry, migrations, text and binary encodings, prefabs, instantiation, snapshots, record and replay | 🚧 (the type registry and reflection, E3) |
 | M5 | next | Settings, pacing and diagnostics: the settings registry and layers, frame pacing modes, budgets and degradation, `tracing`/`puffin`, `Health` | 📋 |
 | M6 | next | Engine support I: the runner hook, suspend/resume, async results and hot reload through `FrameInput` — what pragma.engine's platform, input and assets modules need | 🚧 (the runner hook, E1) |
 | M7 | next | Engine support II: the render stage as a task, pipelined frames, fault forwarding from component reports — what pragma.engine's renderer, physics, audio and UI modules need | 📋 |
@@ -124,7 +124,9 @@ documented fatal paths.
 
 ## M4 — Scenes, record and replay (0.4.0)
 
-- [ ] `TypeRegistry` with names, versions, migrations (#23)
+- [x] `TypeRegistry` with stable names and versions; reflection with field enumeration, typed
+      and dynamic field access, inspector metadata and a derive macro (#50) — E3
+- [ ] Migrations between type versions (#23)
 - [ ] Scene data model; text and binary encodings chosen by benchmark and fuzzing (#24)
 - [ ] Instantiation as an exclusive step with remapping; prefabs with overrides and nesting;
       opaque unknown types
@@ -171,9 +173,12 @@ Pulled ahead for stage E0–E4 of pragma.engine's roadmap; each item keeps the f
       commands, propagation (floating origin and interpolation later); panics in module
       callbacks caught (the rest of M2 later); the runner hook of M6; a first `TestApp`
       (DECISIONS #47–#49)
-- [ ] E3: **the reflection ADR** (pragma.engine DECISIONS #7): `TypeRegistry` (#23) with field
-      enumeration and typed field access and a derive macro, one mechanism for scenes, the
-      editor's inspector and the UI property grid; then the registry from M4
+- [x] E3 (0.3.0): **the reflection ADR** (pragma.engine DECISIONS #7, here #50):
+      `pragma_runtime_reflect` — `Reflect` and its derive, `Value`, field paths with typed and
+      dynamic access, inspector metadata (ranges, step, hidden, read-only, units, color),
+      `TypeRegistry` with stable names and component access on entities by name; one mechanism
+      for scenes, the editor's inspector, undo and the UI property grid; `Transform`,
+      `GlobalTransform`, `Parent`, `Children`, `Name` and the math types registered
 - [ ] E4: from M4, scenes in the text encoding with save and load, snapshots; `FrameInput`
       recording and replay
 

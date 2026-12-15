@@ -1,6 +1,6 @@
 //! The pragma runtime transform hierarchy (`docs/architecture.md` §8, DECISIONS #21, #47).
 //!
-//! **Status: E1 of the editor slice** — the hierarchy part of M3; the floating origin and
+//! **Status: E1 and E3 of the editor slice** — the hierarchy part of M3; the floating origin and
 //! interpolation come later (roadmap).
 //!
 //! - **Components**: [`Transform`] (local translation, rotation, scale), [`GlobalTransform`]
@@ -15,7 +15,8 @@
 //!   parallel, iteratively, and writes back in a fixed order: the same `GlobalTransform`s on
 //!   any number of workers.
 //! - [`TransformModule`] puts both in the frame: the hierarchy step at the end of every phase,
-//!   propagation at the end of `PostUpdate`.
+//!   propagation at the end of `PostUpdate`; it registers the components in the world's
+//!   [`TypeRegistry`](reflect::TypeRegistry) ([`register_types`], E3).
 //!
 //! ```
 //! use pragma_runtime_transform::core::pragma_core::prelude::{PoolConfig, ThreadPool};
@@ -50,8 +51,12 @@ pub use hierarchy::{
     HierarchyCommand, HierarchyError, HierarchyEvent, HierarchyStep, TransformConfig, depth,
     despawn_recursive, remove_parent, set_parent,
 };
-pub use module::TransformModule;
+pub use module::{TransformModule, register_types};
 pub use propagate::{Propagation, TransformReport};
+
+/// Reflection (`pragma_runtime_reflect`): the components are `Reflect` and registered by
+/// [`TransformModule`] (DECISIONS #50).
+pub use pragma_runtime_reflect as reflect;
 
 /// The runtime core: errors, time, frame input, reports, settings (`pragma_runtime_core`).
 pub use pragma_runtime_core as core;

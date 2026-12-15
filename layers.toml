@@ -11,13 +11,15 @@
 unsafe_allowed = []
 
 [crates]
-pragma_runtime_core      = 0   # the Module trait, errors, time and clocks, frame input, reports, faults and health, settings model
-pragma_runtime_app       = 1   # App, modules and their graph, the frame loop, phases, exclusive steps, the render stage, fixed step, states, runners, supervisor, crash reports
-pragma_runtime_transform = 1   # Transform / GlobalTransform, Parent / Children, propagation, floating origin
-pragma_runtime_scene     = 2   # type registry, scene data and encodings, prefabs, instantiation, snapshots
-pragma_runtime_test      = 3   # headless harness: deterministic frames, scripted input, fault injection (DECISIONS.md #26)
-pragma_runtime           = 4   # facade: re-exports, features; a prelude from M1
-runtime_sim              = 6   # headless vertical slice with golden hashes (examples/, roadmap M1)
+pragma_runtime_core          = 0   # the Module trait, errors, time and clocks, frame input, reports, faults and health, settings model, Name
+pragma_runtime_reflect_derive = 0  # proc-macro: #[derive(Reflect)] (DECISIONS.md #50)
+pragma_runtime_app           = 1   # App, modules and their graph, the frame loop, phases, exclusive steps, the render stage, fixed step, states, runners, supervisor, crash reports
+pragma_runtime_reflect       = 1   # reflection: Reflect, Value, field paths, inspector metadata, TypeRegistry with component access (DECISIONS.md #50)
+pragma_runtime_transform     = 2   # Transform / GlobalTransform, Parent / Children, propagation, floating origin (reflected, so above reflect: #50)
+pragma_runtime_scene         = 3   # scene data and encodings, migrations, prefabs, instantiation, snapshots (over the type registry)
+pragma_runtime_test          = 4   # headless harness: deterministic frames, scripted input, fault injection (DECISIONS.md #26)
+pragma_runtime               = 5   # facade: re-exports, features; a prelude from M1
+runtime_sim                  = 6   # headless vertical slice with golden hashes (examples/, roadmap M1)
 
 [allow]
 

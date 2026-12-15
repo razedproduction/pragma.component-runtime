@@ -1,6 +1,6 @@
 //! The foundation of the pragma runtime.
 //!
-//! **Status: 0.2.0 (M1, the loop, and E1 of the editor slice).** This crate holds what modules and the app share, so that a module
+//! **Status: 0.3.0 (M1, the loop, and E1 and E3 of the editor slice).** This crate holds what modules and the app share, so that a module
 //! depends on this crate alone (`docs/architecture.md` §2, DECISIONS #9):
 //!
 //! - **The module contract**: the [`Module`] trait, [`Dependency`], [`Criticality`], and the
@@ -18,6 +18,7 @@
 //!   [`AsyncResult`]s by [`RequestId`]; the [`AsyncResults`] resource; the [`AppExit`] event.
 //! - **Reports** (DECISIONS #30): [`RuntimeReport`] with [`FaultRecord`]s and a
 //!   [`ModuleReport`] per module.
+//! - **Entities**: [`Name`], a human-readable name the editor shows (E3).
 //! - **Errors**: [`RuntimeError`].
 //!
 //! ```
@@ -52,6 +53,7 @@ mod context;
 mod error;
 mod input;
 mod module;
+mod name;
 mod phase;
 mod registry;
 mod report;
@@ -68,6 +70,7 @@ pub use module::{
     Criticality, Dependency, DependencyKind, Module, ModuleId, ModuleState, call_module,
     panic_message,
 };
+pub use name::Name;
 pub use phase::{PerPhase, Phase};
 pub use registry::{Registered, Registry, RenderTaskEntry, StepEntry, SystemTable};
 pub use report::{FaultRecord, FaultUnit, ModuleReport, ReportTotals, RuntimeReport};

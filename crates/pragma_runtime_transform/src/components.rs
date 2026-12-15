@@ -4,6 +4,7 @@ use std::slice;
 
 use crate::core::pragma_ecs::Entity;
 use crate::math::{self, Affine3, Mat4, Quat, Vec3};
+use crate::reflect::Reflect;
 
 /// The local transform of an entity: translation, rotation and scale relative to its parent (or
 /// to the world for a root). Applied as scale, then rotation, then translation.
@@ -20,7 +21,8 @@ use crate::math::{self, Affine3, Mat4, Quat, Vec3};
 /// assert_eq!(Transform::default(), Transform::IDENTITY);
 /// let _ = Transform::from_rotation(Quat::from_rotation_y(0.5));
 /// ```
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq, Reflect)]
+#[reflect(name = "pragma.Transform")]
 pub struct Transform {
     /// The translation, applied last.
     pub translation: Vec3,
@@ -232,7 +234,8 @@ impl From<Transform> for math::Transform {
 /// assert_eq!(child.translation(), Vec3::new(1.0, 2.0, 0.0));
 /// assert_eq!(GlobalTransform::default(), GlobalTransform::IDENTITY);
 /// ```
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq, Reflect)]
+#[reflect(name = "pragma.GlobalTransform", read_only)]
 pub struct GlobalTransform(Affine3);
 
 impl Default for GlobalTransform {
@@ -383,7 +386,8 @@ impl From<GlobalTransform> for Affine3 {
 /// assert_eq!(world.get::<Parent>(child).map(Parent::get), Some(parent));
 /// # Ok::<(), Box<dyn std::error::Error>>(())
 /// ```
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Reflect)]
+#[reflect(name = "pragma.Parent", read_only)]
 pub struct Parent(pub(crate) Entity);
 
 impl Parent {
@@ -423,7 +427,8 @@ impl Parent {
 /// assert!(children.contains(b));
 /// # Ok::<(), Box<dyn std::error::Error>>(())
 /// ```
-#[derive(Debug, Clone, Default, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Hash, Reflect)]
+#[reflect(name = "pragma.Children", read_only)]
 pub struct Children(pub(crate) Vec<Entity>);
 
 impl Children {
