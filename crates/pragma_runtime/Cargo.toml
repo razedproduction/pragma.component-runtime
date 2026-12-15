@@ -21,6 +21,7 @@ scene = ["transform", "dep:pragma_runtime_scene"]
 
 [dependencies]
 pragma_runtime_app = { workspace = true }
+pragma_runtime_reflect = { workspace = true }
 pragma_runtime_transform = { workspace = true, optional = true }
 pragma_runtime_scene = { workspace = true, optional = true }
 

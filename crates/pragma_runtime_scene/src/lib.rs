@@ -1,7 +1,7 @@
 //! The pragma runtime scenes.
 //!
-//! **Status: M0, repository foundation.** Planned (roadmap M4): the type registry (stable names,
-//! versions and migrations for component types), scenes as versioned data in a text and a binary
+//! **Status: M0, repository foundation.** The type registry lives in `pragma_runtime_reflect` (E3,
+//! DECISIONS #50). Planned (roadmap M4, E4): migrations between type versions, scenes as versioned data in a text and a binary
 //! encoding, prefabs with overrides and nesting, instantiation into a `World` as an exclusive
 //! step with entity remapping, limits for untrusted input, and world snapshots for checkpoints and
 //! replays (`docs/architecture.md` §10, §13).

@@ -1,0 +1,25 @@
+[package]
+name = "pragma_runtime_reflect"
+description = "The pragma runtime reflection: a type registry with stable names, field enumeration, typed and dynamic field access, inspector metadata, component access by name"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+keywords.workspace = true
+categories.workspace = true
+# Unpublished until the API review (DECISIONS.md #4).
+publish = false
+
+[dependencies]
+pragma_runtime_core = { workspace = true }
+pragma_runtime_reflect_derive = { workspace = true }
+pragma_math = { workspace = true }
+thiserror = { workspace = true }
+
+[dev-dependencies]
+proptest = { workspace = true }
+
+[lints]
+workspace = true

@@ -6,11 +6,14 @@ use crate::hierarchy::{
     CommandCursor, HierarchyCommand, HierarchyDirty, HierarchyEvent, HierarchyStep, TransformConfig,
 };
 use crate::propagate::{Propagation, TransformReport};
+use crate::reflect::{ReflectError, TypeRegistry};
+use crate::{Children, GlobalTransform, Parent, Transform};
 
 /// The module of the transform hierarchy, named [`TransformModule::NAME`].
 ///
 /// At `build` it inserts the [`TransformConfig`] and [`TransformReport`] resources and the
-/// event types [`HierarchyCommand`] and [`HierarchyEvent`], and registers:
+/// event types [`HierarchyCommand`] and [`HierarchyEvent`], registers the components in the
+/// world's [`TypeRegistry`] ([`register_types`]), and registers:
 ///
 /// - `pragma.transform/hierarchy`, a [`HierarchyStep`] at the end of **every** phase (after
 ///   every fixed step in `FixedUpdate`): hierarchy commands sent by systems take effect at the
@@ -94,6 +97,7 @@ impl Module for TransformModule {
         if !world.contains_resource::<Events<HierarchyEvent>>() {
             world.insert_resource(Events::<HierarchyEvent>::new());
         }
+        TypeRegistry::update(world, register_types)?;
         for phase in Phase::ALL {
             cx.add_exclusive_step(phase, "hierarchy", HierarchyStep::new())?;
             if phase == Phase::PostUpdate {
@@ -102,4 +106,41 @@ impl Module for TransformModule {
         }
         Ok(())
     }
+}
+
+/// Registers the hierarchy's components in `types` under stable names: `pragma.Transform`,
+/// `pragma.GlobalTransform`, `pragma.Parent`, `pragma.Children` (the last three read-only:
+/// propagation derives the first, the hierarchy commands own the others), with the core types
+/// (`pragma.Name`, the math types) they need. [`TransformModule`] calls it in `build`.
+///
+/// # Errors
+///
+/// [`ReflectError::DuplicateName`] if another type already holds one of the names.
+///
+/// ```
+/// use pragma_runtime_transform::reflect::{ReflectError, TypeRegistry, Value};
+/// use pragma_runtime_transform::core::pragma_ecs::World;
+/// use pragma_runtime_transform::{Transform, register_types, set_parent};
+///
+/// let mut world = World::new();
+/// TypeRegistry::update(&mut world, register_types)?;
+/// let types = TypeRegistry::from_world(&world);
+/// let (root, child) = (world.spawn()?, world.spawn_bundle((Transform::IDENTITY,))?);
+/// set_parent(&mut world, child, root).map_err(|e| ReflectError::InvalidTypeName { name: e.to_string() })?;
+///
+/// let names: Vec<_> = types.components_of(&world, child).map(|r| r.name()).collect();
+/// assert_eq!(names, ["pragma.Transform", "pragma.Parent"]);
+/// types.write_field(&mut world, child, "pragma.Transform", "translation.y", &Value::F32(2.0))?;
+/// assert_eq!(world.get::<Transform>(child).map(|t| t.translation.y), Some(2.0));
+/// // The hierarchy changes only through its commands.
+/// assert!(types.write_field(&mut world, child, "pragma.Parent", "0", &Value::Entity(child)).is_err());
+/// # Ok::<(), Box<dyn std::error::Error>>(())
+/// ```
+pub fn register_types(types: &mut TypeRegistry) -> Result<(), ReflectError> {
+    types.register_core_types();
+    types.register_component::<Transform>()?;
+    types.register_component::<GlobalTransform>()?;
+    types.register_component::<Parent>()?;
+    types.register_component::<Children>()?;
+    Ok(())
 }

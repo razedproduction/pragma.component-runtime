@@ -4,6 +4,42 @@ The format is [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versioni
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-15
+
+E3 of the editor slice: reflection (DECISIONS #50), the runtime's part of pragma.engine's
+reflection ADR — one mechanism for the editor's inspector, the UI property grid, undo and
+scenes.
+
+### Added
+
+- **`pragma_runtime_reflect`**: the `Reflect` trait and `#[derive(Reflect)]` (structs, tuple and
+  unit structs, enums, generic types; type attributes `name`, `version`, `read_only`, `crate`;
+  field attributes `skip`, `min`/`max`, `step`, `hidden`, `read_only`, `color`, `unit`,
+  `label`, `tooltip`, doc comments as tooltips); `TypeInfo`, `TypeKind`, `PrimitiveKind`,
+  `FieldInfo`, `VariantInfo`, `FieldMeta`; `Value`; `FieldPath`, `Segment` and `ReflectPath`
+  (`path::<T>`, `path_mut::<T>`, `get_path`, `set_path` with ranges and read-only enforced,
+  returning the old value, atomic); `TypeRegistry` (stable names, registration order,
+  `register`, `register_component`, `get`, `get_by_id`, `get_of`, `iter`, `update` and
+  `from_world` for the world resource) with component access by name (`components_of`,
+  `reflect`, `reflect_mut`, `read_field`, `write_field`, `insert_component`,
+  `remove_component`); `ReflectError` (`#[non_exhaustive]`), convertible into `RuntimeError`.
+- `Reflect` for the primitives, `String`, `Entity`, `Vec<T>`, `Option<T>`, and the
+  `pragma_math` `Vec2/3/4`, `DVec2/3/4`, `IVec2/3/4`, `UVec2/3/4`, `Quat`, `Mat3`, `Affine3`.
+- `pragma_runtime_core::Name`, a human-readable entity name (`pragma.Name`).
+- `Transform`, `GlobalTransform`, `Parent`, `Children` are `Reflect`; `register_types` and
+  `TransformModule::build` register them (the last three read-only).
+- The facade re-exports `reflect`; the prelude adds `Reflect`, `ReflectPath`, `TypeRegistry`,
+  `Value`, `Name`.
+- Tests: every derive shape and attribute, paths, metadata enforcement, atomic writes, the
+  registry over a `World`; property tests of value round trips and path parsing.
+
+### Changed
+
+- Layers (DECISIONS #50): `pragma_runtime_transform` 1 → 2, `pragma_runtime_scene` 2 → 3,
+  `pragma_runtime_test` 3 → 4, `pragma_runtime` 4 → 5; new `pragma_runtime_reflect` (1) and
+  `pragma_runtime_reflect_derive` (0).
+- `TransformModule::build` inserts the `TypeRegistry` resource if the world has none.
+
 ## [0.2.0] - 2026-12-14
 
 E1 of the editor slice: the hierarchy part of M3, panics in every module callback caught (from

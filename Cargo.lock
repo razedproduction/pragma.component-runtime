@@ -661,16 +661,17 @@ dependencies = [
 
 [[package]]
 name = "pragma_runtime"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "pragma_runtime_app",
+ "pragma_runtime_reflect",
  "pragma_runtime_scene",
  "pragma_runtime_transform",
 ]
 
 [[package]]
 name = "pragma_runtime_app"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "criterion",
  "pragma_runtime_core",
@@ -680,7 +681,7 @@ dependencies = [
 
 [[package]]
 name = "pragma_runtime_core"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "pragma_core",
  "pragma_ecs",
@@ -688,8 +689,28 @@ dependencies = [
 ]
 
 [[package]]
+name = "pragma_runtime_reflect"
+version = "0.3.0"
+dependencies = [
+ "pragma_math",
+ "pragma_runtime_core",
+ "pragma_runtime_reflect_derive",
+ "proptest",
+ "thiserror",
+]
+
+[[package]]
+name = "pragma_runtime_reflect_derive"
+version = "0.3.0"
+dependencies = [
+ "proc-macro2",
+ "quote",
+ "syn 2.0.119",
+]
+
+[[package]]
 name = "pragma_runtime_scene"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "pragma_runtime_app",
  "pragma_runtime_core",
@@ -698,7 +719,7 @@ dependencies = [
 
 [[package]]
 name = "pragma_runtime_test"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "pragma_runtime_app",
  "pragma_runtime_scene",
@@ -707,11 +728,12 @@ dependencies = [
 
 [[package]]
 name = "pragma_runtime_transform"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "criterion",
  "pragma_math",
  "pragma_runtime_core",
+ "pragma_runtime_reflect",
  "proptest",
  "thiserror",
 ]
@@ -873,7 +895,7 @@ checksum = "d902046e6a28a1e4c3cab97258a0ce11e994903f01c2d97a9447a0b3df85f4f6"
 
 [[package]]
 name = "runtime_sim"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "pragma_runtime",
  "thiserror",

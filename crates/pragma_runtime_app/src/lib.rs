@@ -1,6 +1,6 @@
 //! The pragma runtime application.
 //!
-//! **Status: 0.2.0 (M1, the loop, and E1 of the editor slice).** [`App`] is the single owner of the engine — the pool, the executor,
+//! **Status: 0.3.0 (M1, the loop, and E1 and E3 of the editor slice).** [`App`] is the single owner of the engine — the pool, the executor,
 //! the `World` and the modules (DECISIONS #2, #7). An [`AppBuilder`] validates the module graph
 //! once ([`graph::module_order`]: names, duplicates, missing dependencies, cycles) and builds
 //! every module and every phase schedule (`docs/architecture.md` §3, §5).
