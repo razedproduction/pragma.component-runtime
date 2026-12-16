@@ -207,6 +207,38 @@ pub enum SceneError {
         /// The reason.
         source: HierarchyError,
     },
+    /// The loader has [`LoaderConfig::max_in_flight`](crate::LoaderConfig::max_in_flight)
+    /// requests running already.
+    #[error("{max} scene loads are already in flight")]
+    LoaderBusy {
+        /// The limit.
+        max: usize,
+    },
+    /// A scene source larger than the loader's limit.
+    #[error("a scene source of {bytes} bytes is over the limit of {max}")]
+    SourceTooLarge {
+        /// The size.
+        bytes: usize,
+        /// The limit.
+        max: usize,
+    },
+    /// The task that parses a scene failed (it panicked or the executor stopped).
+    #[error("the scene loading task failed: {0}")]
+    LoaderFailed(String),
+    /// A recovery file name that is not a plain file stem (letters, digits, `_`, `-`).
+    #[error("invalid recovery file name {name:?}")]
+    InvalidRecoveryName {
+        /// The name.
+        name: String,
+    },
+    /// The world has more entities than a recovery file may hold.
+    #[error("{entities} entities are over the recovery file limit of {max}")]
+    RecoveryTooLarge {
+        /// The entities.
+        entities: usize,
+        /// The limit.
+        max: usize,
+    },
     /// An entity is a prefab instance but no [`PrefabLibrary`](crate::PrefabLibrary) was given.
     #[error(
         "entity {entity} is an instance of the prefab {prefab:?}; instantiate with a prefab library"

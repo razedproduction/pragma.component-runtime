@@ -1,6 +1,6 @@
 //! `SceneId` and `SceneModule`.
 
-use pragma_runtime_core::{BuildCx, Module, RuntimeError};
+use pragma_runtime_core::{BuildCx, Module, Phase, RuntimeError};
 use pragma_runtime_reflect::{Reflect, ReflectError, TypeRegistry};
 
 /// The scene-local id an entity got from a scene (`pragma.SceneId`).
@@ -66,6 +66,17 @@ impl Module for SceneModule {
 
     fn build(&mut self, cx: &mut BuildCx<'_>) -> Result<(), RuntimeError> {
         TypeRegistry::update(cx.world(), register_types)?;
+        let world = cx.world();
+        if !world.contains_resource::<crate::SceneLoader>() {
+            world.insert_resource(crate::SceneLoader::default());
+        }
+        if !world.contains_resource::<crate::SceneQueue>() {
+            world.insert_resource(crate::SceneQueue::default());
+        }
+        if !world.contains_resource::<crate::Checkpoints>() {
+            world.insert_resource(crate::Checkpoints::default());
+        }
+        cx.add_exclusive_step(Phase::PreUpdate, "instantiate", crate::SceneStep)?;
         Ok(())
     }
 }
