@@ -546,3 +546,123 @@ fn instantiate_checks_the_structure() {
     ));
     assert_eq!(world.len(), 0);
 }
+
+#[test]
+fn versions_are_saved_and_migrated() {
+    #[derive(Debug, Clone, PartialEq, Reflect)]
+    #[reflect(name = "test.Stats", version = 3)]
+    struct Stats {
+        power: f32,
+        speed: f32,
+    }
+    let (mut world, _) = setup();
+    TypeRegistry::update(&mut world, |t| t.register_component::<Stats>()).unwrap();
+    let types = TypeRegistry::from_world(&world);
+    // v1 had `atk`, v2 renamed it `power`, v3 added `speed`.
+    let rename = |v: Value| match v {
+        Value::Struct(f) => Ok(Value::Struct(
+            f.into_iter()
+                .map(|(n, v)| (if n == "atk" { "power".into() } else { n }, v))
+                .collect(),
+        )),
+        other => Ok(other),
+    };
+    let mut registry = types.clone();
+    registry.add_migration("test.Stats", 1, rename).unwrap();
+    assert!(registry.add_migration("test.Stats", 1, rename).is_err());
+    assert!(registry.add_migration("test.Stats", 3, rename).is_err());
+    assert!(registry.add_migration("nope", 1, rename).is_err());
+    registry
+        .add_migration("test.Stats", 2, |v| match v {
+            Value::Struct(mut f) => {
+                f.push(("speed".into(), Value::F32(1.0)));
+                Ok(Value::Struct(f))
+            }
+            other => Ok(other),
+        })
+        .unwrap();
+
+    let text = "pragma-scene 1\nentity 0 {\n  component test.Stats #1 (atk: 5.0)\n}\nentity 1 {\n  component test.Stats #3 (power: 2.0, speed: 9.0)\n}\nentity 2 {\n  component test.Stats (power: 1.0, speed: 1.0)\n}\n";
+    let loaded = load_from_str(&mut world, &registry, text, LoadMode::Add).unwrap();
+    let at = |i| {
+        world
+            .get::<Stats>(loaded.entity(i).unwrap())
+            .cloned()
+            .unwrap()
+    };
+    assert_eq!(
+        at(0),
+        Stats {
+            power: 5.0,
+            speed: 1.0
+        }
+    );
+    assert_eq!(
+        at(1),
+        Stats {
+            power: 2.0,
+            speed: 9.0
+        }
+    );
+    // Saved again, every component carries the current version.
+    let saved = save_to_string(&world, &registry, Capture::World).unwrap().0;
+    assert!(saved.contains("component test.Stats #3 (power: 5.0, speed: 1.0)"));
+
+    // Without the chain, or from the future: errors, world untouched.
+    let before = world.len();
+    let err = load_from_str(&mut world, &types, text, LoadMode::Add).unwrap_err();
+    assert!(matches!(
+        err,
+        SceneError::Component {
+            source: pragma_runtime_scene::reflect::ReflectError::MissingMigration { from: 1, .. },
+            ..
+        }
+    ));
+    let future = "pragma-scene 1\nentity 0 {\n  component test.Stats #9 (power: 1.0)\n}\n";
+    let err = load_from_str(&mut world, &registry, future, LoadMode::Add).unwrap_err();
+    assert!(matches!(
+        err,
+        SceneError::Component {
+            source: pragma_runtime_scene::reflect::ReflectError::NewerVersion {
+                found: 9,
+                current: 3,
+                ..
+            },
+            ..
+        }
+    ));
+    assert_eq!(world.len(), before);
+}
+
+#[test]
+fn unregistered_components_survive_a_round_trip() {
+    let (mut world, types) = setup();
+    let text = "pragma-scene 1\n\nentity 0 {\n  component game.Future #4 (target: @1, mode: Fast, list: [1, 2])\n  component pragma.Name \"x\"\n  children [1]\n}\n\nentity 1 {\n  component game.Other (a: none)\n}\n";
+    let loaded = load_from_str(&mut world, &types, text, LoadMode::Add).unwrap();
+    assert_eq!(loaded.warnings.len(), 2);
+    let saved = save_to_string(&world, &types, Capture::World).unwrap().0;
+    // Registered components first, the opaque ones after them; the data is the same.
+    let a = SceneData::from_text(text).unwrap();
+    let b = SceneData::from_text(&saved).unwrap();
+    assert_eq!(a.entities[1], b.entities[1]);
+    assert_eq!(b.entities[0].components.len(), 2);
+    assert!(
+        b.entities[0]
+            .components
+            .iter()
+            .any(|c| c.name == "game.Future"
+                && c.version == Some(4)
+                && c.value == a.entities[0].components[0].value)
+    );
+    // Through a snapshot as well.
+    let snapshot = Snapshot::capture(&world, &types).unwrap();
+    let e = loaded.entity(1).unwrap();
+    world
+        .remove::<pragma_runtime_scene::OpaqueComponents>(e)
+        .unwrap();
+    snapshot.restore(&mut world, &types).unwrap();
+    assert_eq!(
+        save_to_string(&world, &types, Capture::World).unwrap().0,
+        saved
+    );
+}

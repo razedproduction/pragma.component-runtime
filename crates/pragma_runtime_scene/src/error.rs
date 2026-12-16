@@ -82,6 +82,9 @@ pub enum ParseErrorKind {
     /// An enum variant without a name.
     #[error("an enum variant needs a name")]
     BadVariant,
+    /// An `override` line before any `prefab` line of the entity.
+    #[error("`override` needs a `prefab` line first")]
+    OverrideWithoutPrefab,
     /// The same entity id twice.
     #[error("entity {id} is defined twice")]
     DuplicateEntity {
@@ -214,7 +217,9 @@ pub enum SceneError {
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum SceneWarning {
-    /// The scene has a component whose type is not registered; it was skipped.
+    /// The scene has a component whose type is not registered; it is kept as an
+    /// [`OpaqueComponents`](crate::OpaqueComponents) entry and written again when the entity is
+    /// saved.
     UnknownComponent {
         /// The scene id of the entity.
         entity: u64,

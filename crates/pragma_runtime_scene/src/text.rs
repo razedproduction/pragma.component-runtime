@@ -21,7 +21,7 @@ use std::fmt::Write as _;
 use pragma_runtime_core::pragma_ecs::Entity;
 use pragma_runtime_reflect::Value;
 
-use crate::data::{FORMAT_VERSION, NO_ENTITY_ID};
+use crate::data::{FORMAT_VERSION, NO_ENTITY_ID, Override, PrefabInstance, SceneComponent};
 use crate::{ParseError, ParseErrorKind, ParseLimits, SceneData, SceneEntity};
 
 const WIDTH: usize = 100;
@@ -55,10 +55,26 @@ impl SceneData {
 
 fn write_entity(out: &mut String, entity: &SceneEntity) {
     let _ = writeln!(out, "entity {} {{", entity.id);
-    for (name, value) in &entity.components {
-        let head = format!("  component {name} ");
+    if let Some(prefab) = &entity.prefab {
+        out.push_str("  prefab ");
+        push_string(out, &prefab.source);
+        out.push('\n');
+        for over in &prefab.overrides {
+            let mut head = format!("  override {} {} ", over.entity, over.component);
+            push_string(&mut head, &over.path);
+            head.push(' ');
+            out.push_str(&head);
+            write_value(out, &over.value, 2, head.chars().count());
+            out.push('\n');
+        }
+    }
+    for component in &entity.components {
+        let mut head = format!("  component {} ", component.name);
+        if let Some(version) = component.version {
+            let _ = write!(head, "#{version} ");
+        }
         out.push_str(&head);
-        write_value(out, value, 2, head.chars().count());
+        write_value(out, &component.value, 2, head.chars().count());
         out.push('\n');
     }
     if !entity.children.is_empty() {
@@ -517,8 +533,56 @@ impl Parser<'_> {
                             },
                         ));
                     }
+                    self.skip_ws();
+                    let version = if self.eat('#') {
+                        let at = self.pos;
+                        let v = self.uint("a type version")?;
+                        Some(u32::try_from(v).map_err(|_| {
+                            self.error_at(
+                                at,
+                                ParseErrorKind::InvalidNumber {
+                                    text: v.to_string(),
+                                },
+                            )
+                        })?)
+                    } else {
+                        None
+                    };
                     let value = self.value(0)?;
-                    entity.components.push((name, value));
+                    entity.components.push(SceneComponent {
+                        name,
+                        version,
+                        value,
+                    });
+                }
+                "prefab" => {
+                    self.skip_ws();
+                    if self.peek() != Some('"') {
+                        return Err(self.expected("a prefab name in quotes"));
+                    }
+                    let source = self.string()?;
+                    entity.prefab = Some(PrefabInstance::new(source));
+                }
+                "override" => {
+                    let at = start;
+                    let Some(prefab) = entity.prefab.as_mut() else {
+                        return Err(self.error_at(at, ParseErrorKind::OverrideWithoutPrefab));
+                    };
+                    let target = self.uint("an entity id of the prefab")?;
+                    self.skip_ws();
+                    let component = self.token().to_owned();
+                    self.skip_ws();
+                    if self.peek() != Some('"') {
+                        return Err(self.expected("a field path in quotes"));
+                    }
+                    let path = self.string()?;
+                    let value = self.value(0)?;
+                    prefab.overrides.push(Override {
+                        entity: target,
+                        component,
+                        path,
+                        value,
+                    });
                 }
                 "children" => {
                     self.expect('[', "`[`")?;

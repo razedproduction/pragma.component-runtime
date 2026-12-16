@@ -92,7 +92,7 @@ mod value;
 pub use error::ReflectError;
 pub use info::{FieldInfo, FieldMeta, PrimitiveKind, TypeInfo, TypeKind, VariantInfo};
 pub use reflect::{FieldPath, Reflect, ReflectPath, Segment};
-pub use registry::{TypeRegistration, TypeRegistry};
+pub use registry::{MigrationFn, TypeRegistration, TypeRegistry};
 pub use value::Value;
 
 /// `#[derive(Reflect)]` (see the crate documentation for its attributes).

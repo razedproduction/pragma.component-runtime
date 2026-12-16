@@ -38,16 +38,113 @@ pub struct SceneData {
     pub entities: Vec<SceneEntity>,
 }
 
+/// One component of a scene entity: the type's stable name, the version of the type that wrote
+/// the value (`None`: the current one), and the value.
+#[derive(Debug, Clone, PartialEq)]
+#[non_exhaustive]
+pub struct SceneComponent {
+    /// The stable type name.
+    pub name: String,
+    /// The type's version when the value was saved; older ones go through the registered
+    /// migrations when the scene is loaded.
+    pub version: Option<u32>,
+    /// The value.
+    pub value: Value,
+}
+
+impl SceneComponent {
+    /// A component of the current version.
+    #[must_use]
+    pub fn new(name: impl Into<String>, value: Value) -> Self {
+        Self {
+            name: name.into(),
+            version: None,
+            value,
+        }
+    }
+
+    /// The same component saved at `version`.
+    #[must_use]
+    pub const fn at_version(mut self, version: u32) -> Self {
+        self.version = Some(version);
+        self
+    }
+}
+
+/// An entity that stands for an instance of a prefab: the prefab's entities are spawned under
+/// it, with the overrides applied (see [`PrefabLibrary`](crate::PrefabLibrary)).
+#[derive(Debug, Clone, PartialEq)]
+#[non_exhaustive]
+pub struct PrefabInstance {
+    /// The prefab's name in the library.
+    pub source: String,
+    /// What this instance changes.
+    pub overrides: Vec<Override>,
+}
+
+impl PrefabInstance {
+    /// An instance of `source` without overrides.
+    #[must_use]
+    pub fn new(source: impl Into<String>) -> Self {
+        Self {
+            source: source.into(),
+            overrides: Vec::new(),
+        }
+    }
+
+    /// Adds an override.
+    #[must_use]
+    pub fn with_override(mut self, over: Override) -> Self {
+        self.overrides.push(over);
+        self
+    }
+}
+
+/// A change an instance makes to the prefab: the value at `path` of `component` on the prefab's
+/// entity `entity` (the empty path replaces, or adds, the whole component).
+#[derive(Debug, Clone, PartialEq)]
+#[non_exhaustive]
+pub struct Override {
+    /// The id of the entity inside the prefab's scene.
+    pub entity: u64,
+    /// The component's stable name.
+    pub component: String,
+    /// A field path (`translation.x`, `items[2].hp`) or empty.
+    pub path: String,
+    /// The new value.
+    pub value: Value,
+}
+
+impl Override {
+    /// An override.
+    #[must_use]
+    pub fn new(
+        entity: u64,
+        component: impl Into<String>,
+        path: impl Into<String>,
+        value: Value,
+    ) -> Self {
+        Self {
+            entity,
+            component: component.into(),
+            path: path.into(),
+            value,
+        }
+    }
+}
+
 /// One entity of a scene.
 #[derive(Debug, Clone, PartialEq)]
 #[non_exhaustive]
 pub struct SceneEntity {
     /// The id, stable inside the scene and across saves of the same entities.
     pub id: u64,
-    /// The components: stable type name and value, in file order.
-    pub components: Vec<(String, Value)>,
+    /// The components in file order.
+    pub components: Vec<SceneComponent>,
     /// The ids of the children, in sibling order. The parent is implied.
     pub children: Vec<u64>,
+    /// Set if the entity is the root of a prefab instance.
+    pub prefab: Option<PrefabInstance>,
 }
 
 impl SceneEntity {
@@ -58,13 +155,29 @@ impl SceneEntity {
             id,
             components: Vec::new(),
             children: Vec::new(),
+            prefab: None,
         }
     }
 
-    /// Adds a component.
+    /// Adds a component of the current version.
     #[must_use]
     pub fn with_component(mut self, name: impl Into<String>, value: Value) -> Self {
-        self.components.push((name.into(), value));
+        self.components.push(SceneComponent::new(name, value));
+        self
+    }
+
+    /// Adds a component as saved at `version`.
+    #[must_use]
+    pub fn with_versioned(mut self, name: impl Into<String>, version: u32, value: Value) -> Self {
+        self.components
+            .push(SceneComponent::new(name, value).at_version(version));
+        self
+    }
+
+    /// Makes the entity the root of an instance of a prefab.
+    #[must_use]
+    pub fn with_prefab(mut self, instance: PrefabInstance) -> Self {
+        self.prefab = Some(instance);
         self
     }
 

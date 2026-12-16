@@ -9,8 +9,11 @@ use pragma_runtime_reflect::{TypeRegistry, Value};
 use pragma_runtime_transform::{Children, HierarchyCommand, remove_parent};
 
 use crate::data::{DANGLING, NO_ENTITY_ID};
+use crate::module::OpaqueComponents;
 use crate::module::SCENE_ID_NAME;
-use crate::{ParseLimits, SceneData, SceneEntity, SceneError, SceneId, SceneWarning};
+use crate::{
+    ParseLimits, SceneComponent, SceneData, SceneEntity, SceneError, SceneId, SceneWarning,
+};
 
 /// Calls `f` on every entity reference inside `value`, replacing it with the result.
 ///
@@ -235,7 +238,30 @@ pub fn capture(
                     component: registration.name().to_owned(),
                 });
             }
-            out.components.push((registration.name().to_owned(), value));
+            out.components.push(
+                SceneComponent::new(registration.name(), value)
+                    .at_version(registration.info().version()),
+            );
+        }
+        if let Some(opaque) = world.get::<OpaqueComponents>(e) {
+            for component in &opaque.0 {
+                let mut component = component.clone();
+                let mut dangling = false;
+                map_entities(&mut component.value, &mut |target| match ids.get(&target) {
+                    Some(&t) => Entity::from_bits(t),
+                    None => {
+                        dangling = true;
+                        DANGLING
+                    }
+                });
+                if dangling {
+                    warnings.push(SceneWarning::DanglingReference {
+                        entity: id,
+                        component: component.name.clone(),
+                    });
+                }
+                out.components.push(component);
+            }
         }
         if let Some(children) = world.get::<Children>(e) {
             out.children = children
@@ -463,22 +489,31 @@ fn build(
         let Some(&e) = map.get(&entity.id) else {
             continue;
         };
-        for (name, value) in &entity.components {
-            let Some(registration) = types.get(name).filter(|r| r.is_component()) else {
-                warnings.push(SceneWarning::UnknownComponent {
-                    entity: entity.id,
-                    component: name.clone(),
-                });
-                continue;
-            };
-            if registration.info().is_read_only() {
+        let mut opaque: Vec<SceneComponent> = Vec::new();
+        for component in &entity.components {
+            let name = &component.name;
+            let mut value = component.value.clone();
+            let registered = types.get(name).filter(|r| r.is_component());
+            if let Some(registration) = registered
+                && registration.info().is_read_only()
+            {
                 warnings.push(SceneWarning::ReadOnlyComponent {
                     entity: entity.id,
                     component: name.clone(),
                 });
                 continue;
             }
-            let mut value = value.clone();
+            if registered.is_some()
+                && let Some(version) = component.version
+            {
+                value = types.migrate(name, version, value).map_err(|source| {
+                    SceneError::Component {
+                        entity: entity.id,
+                        component: name.clone(),
+                        source,
+                    }
+                })?;
+            }
             let mut dangling = false;
             map_entities(&mut value, &mut |id| match map.get(&id.to_bits()) {
                 Some(&target) => target,
@@ -493,6 +528,18 @@ fn build(
                     component: name.clone(),
                 });
             }
+            if registered.is_none() {
+                warnings.push(SceneWarning::UnknownComponent {
+                    entity: entity.id,
+                    component: name.clone(),
+                });
+                opaque.push(SceneComponent {
+                    name: name.clone(),
+                    version: component.version,
+                    value,
+                });
+                continue;
+            }
             types
                 .insert_component(world, e, name, &value)
                 .map_err(|source| SceneError::Component {
@@ -500,6 +547,9 @@ fn build(
                     component: name.clone(),
                     source,
                 })?;
+        }
+        if !opaque.is_empty() {
+            world.insert(e, OpaqueComponents(opaque))?;
         }
         if !taken.contains(&entity.id) {
             world.insert(e, SceneId(entity.id))?;

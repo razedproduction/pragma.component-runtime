@@ -26,6 +26,14 @@ impl SceneId {
     }
 }
 
+/// The components of a scene entity whose types are not registered (a scene from a newer build,
+/// a module that is not loaded), kept as data so saving the scene again does not lose them.
+/// Entity references inside are live entities, remapped like those of registered components.
+///
+/// Not a reflected type: tools do not see it, only the scene code reads and writes it.
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct OpaqueComponents(pub Vec<crate::SceneComponent>);
+
 /// The stable name of [`SceneId`].
 pub const SCENE_ID_NAME: &str = "pragma.SceneId";
 

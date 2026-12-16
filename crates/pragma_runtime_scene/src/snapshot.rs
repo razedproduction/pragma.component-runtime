@@ -6,7 +6,7 @@ use pragma_runtime_core::pragma_ecs::{Entity, World};
 use pragma_runtime_reflect::{TypeRegistry, Value};
 use pragma_runtime_transform::{Children, HierarchyCommand, remove_parent};
 
-use crate::module::SCENE_ID_NAME;
+use crate::module::{OpaqueComponents, SCENE_ID_NAME};
 use crate::world::{all_entities, map_entities};
 use crate::{SceneError, SceneId};
 
@@ -14,6 +14,7 @@ use crate::{SceneError, SceneId};
 struct SnapEntity {
     entity: Entity,
     scene_id: Option<SceneId>,
+    opaque: Option<OpaqueComponents>,
     components: Vec<(&'static str, Value)>,
     children: Vec<Entity>,
 }
@@ -97,6 +98,7 @@ impl Snapshot {
             entities.push(SnapEntity {
                 entity,
                 scene_id: world.get::<SceneId>(entity).copied(),
+                opaque: world.get::<OpaqueComponents>(entity).cloned(),
                 components,
                 children: world
                     .get::<Children>(entity)
@@ -195,6 +197,20 @@ impl Snapshot {
                     None => {
                         types.remove_component(world, target, name)?;
                     }
+                }
+            }
+            match &snap.opaque {
+                Some(opaque) => {
+                    let mut opaque = opaque.clone();
+                    for component in &mut opaque.0 {
+                        map_entities(&mut component.value, &mut |e| {
+                            now.get(&e).copied().unwrap_or(e)
+                        });
+                    }
+                    world.insert(target, opaque)?;
+                }
+                None => {
+                    world.remove::<OpaqueComponents>(target)?;
                 }
             }
             match snap.scene_id {

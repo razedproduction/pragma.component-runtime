@@ -41,9 +41,12 @@ mod snapshot;
 mod text;
 mod world;
 
-pub use data::{DANGLING, FORMAT_VERSION, NO_ENTITY_ID, SceneData, SceneEntity};
+pub use data::{
+    DANGLING, FORMAT_VERSION, NO_ENTITY_ID, Override, PrefabInstance, SceneComponent, SceneData,
+    SceneEntity,
+};
 pub use error::{ParseError, ParseErrorKind, ParseLimits, SceneError, SceneWarning};
-pub use module::{SCENE_ID_NAME, SceneId, SceneModule, register_types};
+pub use module::{OpaqueComponents, SCENE_ID_NAME, SceneId, SceneModule, register_types};
 pub use snapshot::{RestoreReport, Snapshot};
 pub use world::{
     Capture, Captured, LoadMode, Loaded, all_entities, assign_scene_ids, capture, instantiate,
