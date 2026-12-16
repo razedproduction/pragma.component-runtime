@@ -459,6 +459,13 @@ pub fn instantiate(
     mode: LoadMode,
 ) -> Result<Loaded, SceneError> {
     scene.validate()?;
+    if let Some((entity, prefab)) = scene
+        .entities
+        .iter()
+        .find_map(|e| e.prefab.as_ref().map(|p| (e.id, p.source.clone())))
+    {
+        return Err(SceneError::UnresolvedPrefab { entity, prefab });
+    }
     let old: Vec<Entity> = match mode {
         LoadMode::Add => Vec::new(),
         LoadMode::Replace => all_entities(world)?,

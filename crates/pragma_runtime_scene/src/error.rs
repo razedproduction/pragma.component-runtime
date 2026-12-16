@@ -207,6 +207,56 @@ pub enum SceneError {
         /// The reason.
         source: HierarchyError,
     },
+    /// An entity is a prefab instance but no [`PrefabLibrary`](crate::PrefabLibrary) was given.
+    #[error(
+        "entity {entity} is an instance of the prefab {prefab:?}; instantiate with a prefab library"
+    )]
+    UnresolvedPrefab {
+        /// The scene id of the instance.
+        entity: u64,
+        /// The prefab's name.
+        prefab: String,
+    },
+    /// The library has no prefab of that name.
+    #[error("entity {entity}: no prefab named {prefab:?}")]
+    UnknownPrefab {
+        /// The scene id of the instance.
+        entity: u64,
+        /// The prefab's name.
+        prefab: String,
+    },
+    /// A prefab contains itself, directly or through other prefabs.
+    #[error("the prefab {prefab:?} contains itself")]
+    PrefabCycle {
+        /// The prefab's name.
+        prefab: String,
+    },
+    /// Expanding the prefab went deeper or larger than the library's limits.
+    #[error("expanding the prefab {prefab:?} exceeds the library's limits")]
+    PrefabTooLarge {
+        /// The prefab's name.
+        prefab: String,
+    },
+    /// A prefab scene must have exactly one root entity.
+    #[error("the prefab {prefab:?} has {roots} roots, it needs exactly one")]
+    PrefabRoots {
+        /// The prefab's name.
+        prefab: String,
+        /// The roots it has.
+        roots: usize,
+    },
+    /// An override names an entity, a component or a path the prefab does not have.
+    #[error("prefab {prefab:?}, entity {entity}, {component}: {source}")]
+    PrefabOverride {
+        /// The prefab's name.
+        prefab: String,
+        /// The entity inside the prefab.
+        entity: u64,
+        /// The component.
+        component: String,
+        /// What is wrong with the path.
+        source: Box<ReflectError>,
+    },
     /// An entity to save or snapshot is not alive.
     #[error("the entity {entity} is not alive")]
     NoSuchEntity {
