@@ -389,6 +389,22 @@ pub fn load_from_str_with(
     instantiate(world, types, &scene, mode)
 }
 
+/// Decodes binary scene data and [`instantiate`]s it.
+///
+/// # Errors
+///
+/// [`SceneError::Decode`] and the errors of [`instantiate`].
+pub fn load_from_binary(
+    world: &mut World,
+    types: &TypeRegistry,
+    bytes: &[u8],
+    mode: LoadMode,
+    limits: &crate::DecodeLimits,
+) -> Result<Loaded, SceneError> {
+    let scene = SceneData::from_binary_with(bytes, limits).map_err(SceneError::Decode)?;
+    instantiate(world, types, &scene, mode)
+}
+
 /// Reads the file `path` and loads it.
 ///
 /// # Errors

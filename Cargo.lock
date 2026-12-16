@@ -712,6 +712,7 @@ dependencies = [
 name = "pragma_runtime_scene"
 version = "0.4.0"
 dependencies = [
+ "criterion",
  "pragma_runtime_app",
  "pragma_runtime_core",
  "pragma_runtime_reflect",

@@ -132,6 +132,22 @@ impl Default for ParseLimits {
     }
 }
 
+impl ParseLimits {
+    /// A different nesting limit.
+    #[must_use]
+    pub const fn with_max_depth(mut self, max: usize) -> Self {
+        self.max_depth = max;
+        self
+    }
+
+    /// A different entity count limit.
+    #[must_use]
+    pub const fn with_max_entities(mut self, max: usize) -> Self {
+        self.max_entities = max;
+        self
+    }
+}
+
 /// What can go wrong saving, loading or snapshotting.
 ///
 /// A failed load leaves the world as it was; a failed snapshot restore may have applied part
@@ -142,6 +158,9 @@ pub enum SceneError {
     /// The text is not a valid scene.
     #[error(transparent)]
     Parse(#[from] ParseError),
+    /// The binary data is not a valid scene.
+    #[error(transparent)]
+    Decode(#[from] crate::DecodeError),
     /// The same entity id twice in a scene.
     #[error("entity {id} is defined twice")]
     DuplicateEntity {

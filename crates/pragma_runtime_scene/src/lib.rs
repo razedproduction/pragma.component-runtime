@@ -34,6 +34,7 @@
 //! ```
 #![forbid(unsafe_code)]
 
+mod binary;
 mod data;
 mod error;
 mod module;
@@ -41,6 +42,7 @@ mod snapshot;
 mod text;
 mod world;
 
+pub use binary::{BINARY_VERSION, DecodeError, DecodeErrorKind, DecodeLimits};
 pub use data::{
     DANGLING, FORMAT_VERSION, NO_ENTITY_ID, Override, PrefabInstance, SceneComponent, SceneData,
     SceneEntity,
@@ -50,8 +52,8 @@ pub use module::{OpaqueComponents, SCENE_ID_NAME, SceneId, SceneModule, register
 pub use snapshot::{RestoreReport, Snapshot};
 pub use world::{
     Capture, Captured, LoadMode, Loaded, all_entities, assign_scene_ids, capture, instantiate,
-    load_from_file, load_from_str, load_from_str_with, map_entities, save_to_file, save_to_string,
-    with_descendants,
+    load_from_binary, load_from_file, load_from_str, load_from_str_with, map_entities,
+    save_to_file, save_to_string, with_descendants,
 };
 
 /// The application: `App`, modules, the frame loop (`pragma_runtime_app`).
