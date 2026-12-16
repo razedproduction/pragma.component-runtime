@@ -127,10 +127,11 @@ documented fatal paths.
 - [x] `TypeRegistry` with stable names and versions; reflection with field enumeration, typed
       and dynamic field access, inspector metadata and a derive macro (#50) — E3
 - [ ] Migrations between type versions (#23)
-- [ ] Scene data model; text and binary encodings chosen by benchmark and fuzzing (#24)
-- [ ] Instantiation as an exclusive step with remapping; prefabs with overrides and nesting;
-      opaque unknown types
-- [ ] Asynchronous loading with limits; snapshots; recovery checkpoints (fault-tolerance §3.7)
+- [x] Scene data model and the text encoding, with round-trip proptests (#24, #51) — E4; the binary encoding by benchmark and fuzzing stays open
+- [x] Instantiation with remapping, atomic, hierarchy through commands (#51) — E4
+- [ ] Instantiation as an exclusive step; prefabs with overrides and nesting; opaque unknown types
+- [x] Snapshots of the registered state, restored on stop (#51) — E4
+- [ ] Asynchronous loading with limits; recovery checkpoints (fault-tolerance §3.7)
 - [ ] `FrameInput` recording (ring, file) and replay (#28)
 - [ ] Tests: round trips; migrations; decoder limits; replay of a recorded `runtime_sim`
       session reproduces every hash

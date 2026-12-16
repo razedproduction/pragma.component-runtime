@@ -1,6 +1,6 @@
 [package]
 name = "pragma_runtime_scene"
-description = "The pragma runtime scenes: the type registry, versioned scene data, prefabs, instantiation, snapshots"
+description = "The pragma runtime scenes: scene data and its text encoding, save and load, play-mode snapshots"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -16,6 +16,11 @@ publish = false
 pragma_runtime_core = { workspace = true }
 pragma_runtime_app = { workspace = true }
 pragma_runtime_transform = { workspace = true }
+pragma_runtime_reflect = { workspace = true }
+thiserror = { workspace = true }
+
+[dev-dependencies]
+proptest = { workspace = true }
 
 [lints]
 workspace = true

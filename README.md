@@ -30,7 +30,7 @@ something fails. The runtime owns them once, for every game:
 
 ## Status
 
-**0.3.0 — E1 and E3 of the editor slice.** On top of M1 (the loop: `App` and modules with a validated
+**0.4.0 — E4 (scenes in text, play-mode snapshots) on top of E1 and E3 of the editor slice.** On top of M1 (the loop: `App` and modules with a validated
 module graph, the fixed phases on `pragma_ecs` schedules with exclusive steps and a sequential
 render stage, events updated once per frame, time and clocks, the fixed step, the headless runner,
 the `RuntimeReport` skeleton): the transform hierarchy — `Transform`, `GlobalTransform`,
