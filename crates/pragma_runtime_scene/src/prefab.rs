@@ -137,7 +137,9 @@ impl PrefabLibrary {
             .map(|e| e.id)
             .max()
             .map_or(0, |m| m.saturating_add(1));
+        next = next.max(scene.next_id);
         let mut out = SceneData::new();
+        out.next_id = scene.next_id;
         for entity in &scene.entities {
             let Some(instance) = &entity.prefab else {
                 bump(count, self.max_entities, &instance_name(stack))?;
@@ -216,7 +218,7 @@ impl PrefabLibrary {
                     map.insert(e.id, entity.id);
                 } else {
                     map.insert(e.id, next);
-                    next = next.saturating_add(1);
+                    next = next.checked_add(1).ok_or(SceneError::IdExhausted)?;
                 }
             }
             for mut e in inner.entities {

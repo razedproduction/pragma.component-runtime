@@ -36,6 +36,8 @@ pub const DANGLING: Entity = Entity::from_bits(NO_ENTITY_ID);
 pub struct SceneData {
     /// The entities, in file order (a scene captured from a world is sorted by id).
     pub entities: Vec<SceneEntity>,
+    /// Lower bound for future ids when replacing a world. Zero derives it from live ids.
+    pub next_id: u64,
 }
 
 /// One component of a scene entity: the type's stable name, the version of the type that wrote
@@ -195,6 +197,7 @@ impl SceneData {
     pub const fn new() -> Self {
         Self {
             entities: Vec::new(),
+            next_id: 0,
         }
     }
 

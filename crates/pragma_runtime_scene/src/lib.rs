@@ -62,9 +62,10 @@ pub use prefab::{PrefabLibrary, instantiate_with_prefabs};
 pub use replay::{FrameRecord, Recorder, Recording, ReplayError, Replayer};
 pub use snapshot::{RestoreReport, Snapshot};
 pub use world::{
-    Capture, Captured, LoadMode, Loaded, all_entities, assign_scene_ids, capture, instantiate,
-    load_from_binary, load_from_file, load_from_str, load_from_str_with, map_entities,
-    save_to_file, save_to_string, with_descendants,
+    Capture, Captured, LoadMode, Loaded, all_entities, assign_scene_ids, capture,
+    despawn_scene_entity, instantiate, load_from_binary, load_from_file, load_from_str,
+    load_from_str_with, map_entities, resolve_scene_id, save_to_file, save_to_string,
+    spawn_scene_entity, with_descendants,
 };
 
 /// The application: `App`, modules, the frame loop (`pragma_runtime_app`).

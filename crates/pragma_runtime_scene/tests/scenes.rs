@@ -305,7 +305,7 @@ fn adding_twice_does_not_reuse_scene_ids() {
     let (text, _) = save_to_string(&world, &types, Capture::World).unwrap();
     let first = load_from_str(&mut world, &types, &text, LoadMode::Add).unwrap();
     let second = load_from_str(&mut world, &types, &text, LoadMode::Add).unwrap();
-    // The original entities have no SceneId; the first copy took 0..4, the second gets none.
+    // The original entities have no SceneId; the first copy took 0..4, the second gets fresh ids.
     assert!(
         first
             .entities
@@ -316,7 +316,7 @@ fn adding_twice_does_not_reuse_scene_ids() {
         second
             .entities
             .iter()
-            .all(|(_, e)| world.get::<SceneId>(*e).is_none())
+            .all(|(_, e)| world.get::<SceneId>(*e).is_some())
     );
     assert_eq!(world.len(), 12);
 }
@@ -665,4 +665,54 @@ fn unregistered_components_survive_a_round_trip() {
         save_to_string(&world, &types, Capture::World).unwrap().0,
         saved
     );
+}
+
+#[test]
+fn stable_ids_across_delete_restore_and_reload() {
+    use pragma_runtime_scene::{SceneEntity, resolve_scene_id};
+    let (mut w, t) = setup();
+    let mut scene = SceneData::new();
+    scene.entities.push(SceneEntity::new(42));
+    let e = instantiate(&mut w, &t, &scene, LoadMode::Preserve)
+        .unwrap()
+        .entities[0]
+        .1;
+    assert!(matches!(
+        instantiate(&mut w, &t, &scene, LoadMode::Preserve),
+        Err(SceneError::DuplicateEntity { id: 42 })
+    ));
+    let snap = Snapshot::capture(&w, &t).unwrap();
+    w.despawn(e).unwrap();
+    assert_eq!(resolve_scene_id(&w, SceneId(42)), None);
+    snap.restore(&mut w, &t).unwrap();
+    let restored = resolve_scene_id(&w, SceneId(42)).unwrap();
+    assert_ne!(restored, e);
+    w.despawn(restored).unwrap();
+    let saved = capture(&w, &t, Capture::World).unwrap().scene;
+    assert_eq!(saved.next_id, 43);
+    for decoded in [
+        SceneData::from_text(&saved.to_text()).unwrap(),
+        SceneData::from_binary(&saved.to_binary()).unwrap(),
+    ] {
+        let mut other = World::new();
+        instantiate(&mut other, &t, &decoded, LoadMode::Replace).unwrap();
+        let new = instantiate(&mut other, &t, &scene, LoadMode::Fresh)
+            .unwrap()
+            .entities[0]
+            .1;
+        assert_eq!(resolve_scene_id(&other, SceneId(43)), Some(new));
+    }
+}
+
+#[test]
+fn exhausted_id_space_is_an_error() {
+    let (mut w, t) = setup();
+    let mut scene = SceneData::new();
+    scene.next_id = u64::MAX;
+    instantiate(&mut w, &t, &scene, LoadMode::Replace).unwrap();
+    w.spawn().unwrap();
+    assert!(matches!(
+        assign_scene_ids(&mut w),
+        Err(SceneError::IdExhausted)
+    ));
 }

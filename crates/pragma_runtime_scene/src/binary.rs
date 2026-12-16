@@ -305,6 +305,10 @@ impl SceneData {
                 }
             }
         }
+        if self.next_id != 0 {
+            out.extend_from_slice(b"NEXT");
+            put_varint(&mut out, self.next_id);
+        }
         out
     }
 }
@@ -576,6 +580,14 @@ impl SceneData {
                 });
             }
             scene.entities.push(entity);
+        }
+        if r.remaining() >= 5
+            && bytes
+                .get(r.pos..)
+                .is_some_and(|tail| tail.starts_with(b"NEXT"))
+        {
+            r.pos = r.pos.saturating_add(4);
+            scene.next_id = r.varint()?;
         }
         if r.remaining() != 0 {
             return r.fail(DecodeErrorKind::TrailingBytes);

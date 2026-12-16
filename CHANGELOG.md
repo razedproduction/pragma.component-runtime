@@ -4,6 +4,16 @@ The format is [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versioni
 
 ## [Unreleased]
 
+### Added
+
+- Stable scene ids across deletion, save/load and play restore. Scene spawn, despawn and
+  lookup helpers, Fresh and Preserve load modes, and a persisted allocation cursor (#53).
+
+### Changed
+
+- Add now assigns fresh ids on collision. Older readers cannot read scenes carrying
+  an explicit allocation cursor.
+
 ## [0.4.0] - 2026-12-16
 
 E4 of the editor slice and the rest of M4: scenes in a text and a binary encoding, snapshots
