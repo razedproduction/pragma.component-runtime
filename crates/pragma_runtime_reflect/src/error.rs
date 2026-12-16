@@ -110,6 +110,34 @@ pub enum ReflectError {
         /// The variant.
         variant: String,
     },
+    /// A stored value is of a newer version than the registered type.
+    #[error("{name} version {found} is newer than the registered version {current}")]
+    NewerVersion {
+        /// The type's stable name.
+        name: String,
+        /// The version found.
+        found: u32,
+        /// The registered version.
+        current: u32,
+    },
+    /// No migration from `from` to `from + 1` is registered for the type.
+    #[error("{name} has no migration from version {from}")]
+    MissingMigration {
+        /// The type's stable name.
+        name: String,
+        /// The version without a step.
+        from: u32,
+    },
+    /// A migration step is registered twice, or for a version the type does not have.
+    #[error("invalid migration of {name} from version {from}: {reason}")]
+    InvalidMigration {
+        /// The type's stable name.
+        name: String,
+        /// The `from` version.
+        from: u32,
+        /// What is wrong.
+        reason: &'static str,
+    },
     /// The ECS refused to insert a component.
     #[error(transparent)]
     Ecs(#[from] EcsError),

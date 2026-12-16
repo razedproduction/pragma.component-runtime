@@ -82,8 +82,12 @@ impl TypeRegistration {
     }
 }
 
+/// One migration step: the value of a type at version `from` becomes its value at `from + 1`.
+pub type MigrationFn = fn(Value) -> Result<Value, ReflectError>;
+
 #[derive(Clone, Default)]
 struct Inner {
+    migrations: HashMap<&'static str, Vec<(u32, MigrationFn)>>,
     entries: Vec<TypeRegistration>,
     by_id: HashMap<TypeId, usize>,
     by_name: HashMap<&'static str, usize>,
@@ -292,6 +296,100 @@ impl TypeRegistry {
             remove: remove_component::<T>,
         };
         self.insert(T::type_info(), Some(fns))
+    }
+
+    /// Registers the step that turns a value of the type `name` saved at version `from` into
+    /// its value at `from + 1` (a scene stores the version of each component; loading runs the
+    /// chain `from .. current`). The type must be registered, `from` below its current version,
+    /// and the step not yet registered.
+    ///
+    /// ```
+    /// use pragma_runtime_reflect::{Reflect, TypeRegistry, Value};
+    ///
+    /// #[derive(Debug, PartialEq, Reflect)]
+    /// #[reflect(name = "game.Hp", version = 2)]
+    /// struct Hp { points: f32 }
+    ///
+    /// let mut types = TypeRegistry::new();
+    /// types.register::<Hp>()?;
+    /// // Version 1 stored `hp`; version 2 calls it `points`.
+    /// types.add_migration("game.Hp", 1, |v| match v {
+    ///     Value::Struct(f) => Ok(Value::Struct(
+    ///         f.into_iter().map(|(n, v)| (if n == "hp" { "points".into() } else { n }, v)).collect(),
+    ///     )),
+    ///     other => Ok(other),
+    /// })?;
+    /// let old = Value::Struct(vec![("hp".into(), Value::F32(3.0))]);
+    /// let new = types.migrate("game.Hp", 1, old)?;
+    /// assert_eq!(Hp::from_value(&new)?, Hp { points: 3.0 });
+    /// # Ok::<(), pragma_runtime_reflect::ReflectError>(())
+    /// ```
+    ///
+    /// # Errors
+    ///
+    /// [`ReflectError::UnknownType`], [`ReflectError::InvalidMigration`].
+    pub fn add_migration(
+        &mut self,
+        name: &str,
+        from: u32,
+        step: MigrationFn,
+    ) -> Result<(), ReflectError> {
+        let registration = self.get(name).ok_or_else(|| ReflectError::UnknownType {
+            name: name.to_owned(),
+        })?;
+        let (key, current) = (registration.name(), registration.info().version());
+        let invalid = |reason| ReflectError::InvalidMigration {
+            name: name.to_owned(),
+            from,
+            reason,
+        };
+        if from >= current {
+            return Err(invalid(
+                "the version is not below the type's current version",
+            ));
+        }
+        let inner = Arc::make_mut(&mut self.inner);
+        let steps = inner.migrations.entry(key).or_default();
+        if steps.iter().any(|(f, _)| *f == from) {
+            return Err(invalid("the step is already registered"));
+        }
+        steps.push((from, step));
+        Ok(())
+    }
+
+    /// Brings `value`, saved by the type `name` at version `from`, to its current version by
+    /// running the registered steps in order. A `from` equal to the current version returns the
+    /// value unchanged.
+    ///
+    /// # Errors
+    ///
+    /// [`ReflectError::UnknownType`], [`ReflectError::NewerVersion`],
+    /// [`ReflectError::MissingMigration`], and what a step returns.
+    pub fn migrate(&self, name: &str, from: u32, value: Value) -> Result<Value, ReflectError> {
+        let registration = self.get(name).ok_or_else(|| ReflectError::UnknownType {
+            name: name.to_owned(),
+        })?;
+        let current = registration.info().version();
+        if from > current {
+            return Err(ReflectError::NewerVersion {
+                name: name.to_owned(),
+                found: from,
+                current,
+            });
+        }
+        let steps = self.inner.migrations.get(registration.name());
+        let mut value = value;
+        for version in from..current {
+            let step = steps
+                .and_then(|s| s.iter().find(|(f, _)| *f == version))
+                .map(|(_, f)| *f)
+                .ok_or_else(|| ReflectError::MissingMigration {
+                    name: name.to_owned(),
+                    from: version,
+                })?;
+            value = step(value)?;
+        }
+        Ok(value)
     }
 
     /// The registration of the type with the stable `name`.

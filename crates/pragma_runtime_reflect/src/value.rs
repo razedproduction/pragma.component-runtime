@@ -81,6 +81,48 @@ impl Value {
         }
     }
 
+    /// The value at the field path `path` (`a.b[2].c`; the empty path is the value itself).
+    ///
+    /// # Errors
+    ///
+    /// [`ReflectError::InvalidPath`], [`ReflectError::NoSuchField`].
+    pub fn path_mut(&mut self, path: &str) -> Result<&mut Value, ReflectError> {
+        let parsed = crate::FieldPath::parse(path)?;
+        let mut current = self;
+        let mut walked = String::new();
+        for segment in parsed.segments() {
+            let missing = |walked: &str, seg: String| ReflectError::NoSuchField {
+                path: walked.to_owned(),
+                segment: seg,
+            };
+            current = match *segment {
+                crate::Segment::Field(name) => {
+                    if !walked.is_empty() {
+                        walked.push('.');
+                    }
+                    walked.push_str(name);
+                    match current {
+                        Self::Struct(fields) | Self::Enum { fields, .. } => {
+                            fields.iter_mut().find(|(n, _)| n == name).map(|(_, v)| v)
+                        }
+                        Self::Option(Some(inner)) if name == "0" => Some(&mut **inner),
+                        _ => None,
+                    }
+                    .ok_or_else(|| missing(&walked, name.to_owned()))?
+                }
+                crate::Segment::Index(index) => {
+                    walked.push_str(&format!("[{index}]"));
+                    match current {
+                        Self::List(items) => items.get_mut(index),
+                        _ => None,
+                    }
+                    .ok_or_else(|| missing(&walked, index.to_string()))?
+                }
+            };
+        }
+        Ok(current)
+    }
+
     /// The value as `f64` if it is a number (integers may round above 2^53).
     #[must_use]
     #[allow(clippy::cast_precision_loss)]

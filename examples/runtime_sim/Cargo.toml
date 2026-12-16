@@ -10,7 +10,7 @@ authors.workspace = true
 repository.workspace = true
 
 [dependencies]
-pragma_runtime = { workspace = true }
+pragma_runtime = { workspace = true, features = ["scene"] }
 thiserror = { workspace = true }
 
 [lints]

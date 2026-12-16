@@ -4,6 +4,54 @@ The format is [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versioni
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-16
+
+E4 of the editor slice and the rest of M4: scenes in a text and a binary encoding, snapshots
+for play mode, migrations, prefabs, asynchronous loading, checkpoints, record and replay
+(DECISIONS #51, #52).
+
+### Added
+
+- **`pragma_runtime_scene`**: `SceneData` / `SceneEntity` (entities with stable ids, components
+  by stable name as reflected `Value`s, ordered child lists); the text encoding
+  (`SceneData::to_text`, `from_text`, `from_text_with`, `ParseLimits`, `FORMAT_VERSION`) with
+  `ParseError` carrying line and column; `capture`, `save_to_string`, `save_to_file` for the
+  world or a selection (`Capture`, `with_descendants`); `instantiate`, `load_from_str`,
+  `load_from_file` with `LoadMode::{Add, Replace}`, atomic, with entity references remapped,
+  the hierarchy rebuilt through hierarchy commands, and `SceneWarning`s for unregistered and
+  read-only components and dangling references; `SceneId` (`pragma.SceneId`),
+  `assign_scene_ids`, `SceneModule`, `register_types`, `map_entities`, `all_entities`;
+  `SceneError` and `ParseErrorKind` (`#[non_exhaustive]`).
+- `Snapshot::capture` / `restore` of the registered state of a world for play mode, with
+  `RestoreReport` (`respawned` old → new ids, `current`, `despawned`, `restored`): entities
+  created during play are despawned, deleted ones come back with new ids and remapped references.
+- Tests: text and world round trips (save → load → save is the same text), `proptest` over
+  arbitrary values and random forests with references, error positions, decoder limits,
+  atomic failed loads, snapshot after a simulation and with deleted entities.
+
+- Type versions in scenes (`component name #2 value`), `TypeRegistry::add_migration` and
+  `migrate`, `Value::path_mut`, `ReflectError::{NewerVersion, MissingMigration,
+  InvalidMigration}`; components of unregistered types are kept (`OpaqueComponents`) and saved
+  again.
+- The binary encoding: `SceneData::to_binary`, `from_binary`, `from_binary_with`,
+  `DecodeLimits`, `DecodeError`, `load_from_binary`; the `encodings` benchmark; proptest
+  fuzzing of the decoder.
+- Prefabs: `PrefabLibrary`, `PrefabInstance`, `Override`, `instantiate_with_prefabs`
+  (`prefab` and `override` lines in the text), with cycle, depth and size limits.
+- Asynchronous loading and the instantiation step: `SceneLoader` (blocking tasks of the
+  `pragma_core` executor, limits), `ParsedScene`, `SceneQueue`, `SceneStep`, registered by
+  `SceneModule` together with `Checkpoints`.
+- Recovery checkpoints: `Checkpoints`, `CheckpointConfig`, `write_recovery_file`.
+- Record and replay of `FrameInput`: `Recorder` (ring and file), `Recording`, `Replayer`,
+  `FrameRecord`, `ReplayError`; `runtime_sim::run_with`; a recorded `runtime_sim` session
+  replays to the same hashes on 1/2/4 workers.
+
+### Changed
+
+- Workspace version 0.4.0.
+- `SceneEntity::components` holds `SceneComponent`s (name, version, value); `SceneEntity` has a
+  `prefab` field. `instantiate` refuses prefab instances without a library.
+
 ## [0.3.0] - 2026-12-15
 
 E3 of the editor slice: reflection (DECISIONS #50), the runtime's part of pragma.engine's
