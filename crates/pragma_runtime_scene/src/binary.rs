@@ -438,7 +438,7 @@ impl Reader<'_> {
             1 => Value::Bool(true),
             2 => {
                 let z = self.varint()?;
-                Value::I64(((z >> 1) as i64) ^ -((z & 1) as i64))
+                Value::I64(((z >> 1) as i64) ^ (z & 1).wrapping_neg() as i64)
             }
             3 => Value::U64(self.varint()?),
             4 => {
