@@ -546,16 +546,35 @@ fn app(config: &SimConfig) -> Result<(App, Arc<AtomicU64>), SimError> {
 /// [`SimError::Runtime`] if the app does not build or start, [`SimError::Faults`] if a frame
 /// contained a fault, [`SimError::Invalid`] for zero workers.
 pub fn run(config: &SimConfig) -> Result<SimReport, SimError> {
+    let mut now = Duration::ZERO;
+    run_with(config, |frame, input| {
+        now = now.saturating_add(frame_delta(config.seed, frame));
+        input.now = now;
+        Ok(())
+    })
+}
+
+/// Runs a configuration with the frames' inputs given by `source`: it is called before every
+/// frame with the frame number and a cleared [`FrameInput`] to fill (the time, and whatever a
+/// recording or a scripted session supplies). [`run`] is this with the manual clock of
+/// [`frame_delta`]; a recorder wraps the source to record what it supplies, a replay's source
+/// reads it back.
+///
+/// # Errors
+///
+/// As [`run`], and whatever `source` returns.
+pub fn run_with(
+    config: &SimConfig,
+    mut source: impl FnMut(u64, &mut FrameInput) -> Result<(), SimError>,
+) -> Result<SimReport, SimError> {
     let (mut app, presented) = app(config)?;
     app.start()?;
     let mut hashes = Vec::with_capacity(usize::try_from(config.frames).unwrap_or(0));
     let mut input = FrameInput::new();
-    let mut now = Duration::ZERO;
     let started = Instant::now();
     for frame in 0..config.frames {
-        now = now.saturating_add(frame_delta(config.seed, frame));
         input.clear();
-        input.now = now;
+        source(frame, &mut input)?;
         app.frame(&mut input)?;
         if let Some(report) = app.report()
             && let Some(first) = report.faults.first()

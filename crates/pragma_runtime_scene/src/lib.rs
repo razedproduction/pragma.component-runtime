@@ -41,6 +41,7 @@ mod error;
 mod loader;
 mod module;
 mod prefab;
+mod replay;
 mod snapshot;
 mod text;
 mod world;
@@ -55,6 +56,7 @@ pub use error::{ParseError, ParseErrorKind, ParseLimits, SceneError, SceneWarnin
 pub use loader::{LoaderConfig, ParsedScene, SceneLoader, SceneQueue, SceneSource, SceneStep};
 pub use module::{OpaqueComponents, SCENE_ID_NAME, SceneId, SceneModule, register_types};
 pub use prefab::{PrefabLibrary, instantiate_with_prefabs};
+pub use replay::{FrameRecord, Recorder, Recording, ReplayError, Replayer};
 pub use snapshot::{RestoreReport, Snapshot};
 pub use world::{
     Capture, Captured, LoadMode, Loaded, all_entities, assign_scene_ids, capture, instantiate,

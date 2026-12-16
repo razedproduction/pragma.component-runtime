@@ -303,7 +303,66 @@ fn block_fields(
     }
 }
 
+/// A value on one line, for the replay file.
+pub(crate) fn write_value_inline(out: &mut String, value: &Value) {
+    inline(out, value);
+}
+
 // ---------------------------------------------------------------- parsing
+
+/// Parses a replay file: `pragma-replay 1` and `frame <n> <record>` lines.
+pub(crate) fn parse_replay(text: &str) -> Result<crate::Recording, ParseError> {
+    let mut p = Parser {
+        src: text,
+        pos: 0,
+        limits: ParseLimits::default(),
+    };
+    p.skip_ws();
+    if p.token() != "pragma-replay" {
+        return Err(p.error_at(0, ParseErrorKind::BadHeader));
+    }
+    p.skip_ws();
+    let at = p.pos;
+    let version = p.uint("a format version")?;
+    if version != 1 {
+        return Err(p.error_at(
+            at,
+            ParseErrorKind::UnsupportedVersion {
+                found: version,
+                supported: 1,
+            },
+        ));
+    }
+    let mut recording = crate::Recording::default();
+    loop {
+        p.skip_ws();
+        if p.peek().is_none() {
+            return Ok(recording);
+        }
+        let start = p.pos;
+        if p.ident() != "frame" {
+            p.pos = start;
+            return Err(p.expected("`frame`"));
+        }
+        let index = p.uint("a frame number")?;
+        p.skip_ws();
+        let at = p.pos;
+        let value = p.value(0)?;
+        let Some(record) = crate::FrameRecord::from_value(&value) else {
+            return Err(p.error_at(
+                at,
+                ParseErrorKind::Expected {
+                    what: "a frame record (now, control, extras)",
+                    found: "another shape".to_owned(),
+                },
+            ));
+        };
+        if recording.frames.is_empty() {
+            recording.first_frame = index;
+        }
+        recording.frames.push(record);
+    }
+}
 
 impl SceneData {
     /// Parses a scene from text with the default [`ParseLimits`].
