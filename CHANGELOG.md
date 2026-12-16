@@ -6,8 +6,9 @@ The format is [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versioni
 
 ## [0.4.0] - 2026-12-16
 
-E4 of the editor slice, first step: scenes in a text encoding and snapshots for play mode
-(DECISIONS #51).
+E4 of the editor slice and the rest of M4: scenes in a text and a binary encoding, snapshots
+for play mode, migrations, prefabs, asynchronous loading, checkpoints, record and replay
+(DECISIONS #51, #52).
 
 ### Added
 
@@ -28,9 +29,28 @@ E4 of the editor slice, first step: scenes in a text encoding and snapshots for 
   arbitrary values and random forests with references, error positions, decoder limits,
   atomic failed loads, snapshot after a simulation and with deleted entities.
 
+- Type versions in scenes (`component name #2 value`), `TypeRegistry::add_migration` and
+  `migrate`, `Value::path_mut`, `ReflectError::{NewerVersion, MissingMigration,
+  InvalidMigration}`; components of unregistered types are kept (`OpaqueComponents`) and saved
+  again.
+- The binary encoding: `SceneData::to_binary`, `from_binary`, `from_binary_with`,
+  `DecodeLimits`, `DecodeError`, `load_from_binary`; the `encodings` benchmark; proptest
+  fuzzing of the decoder.
+- Prefabs: `PrefabLibrary`, `PrefabInstance`, `Override`, `instantiate_with_prefabs`
+  (`prefab` and `override` lines in the text), with cycle, depth and size limits.
+- Asynchronous loading and the instantiation step: `SceneLoader` (blocking tasks of the
+  `pragma_core` executor, limits), `ParsedScene`, `SceneQueue`, `SceneStep`, registered by
+  `SceneModule` together with `Checkpoints`.
+- Recovery checkpoints: `Checkpoints`, `CheckpointConfig`, `write_recovery_file`.
+- Record and replay of `FrameInput`: `Recorder` (ring and file), `Recording`, `Replayer`,
+  `FrameRecord`, `ReplayError`; `runtime_sim::run_with`; a recorded `runtime_sim` session
+  replays to the same hashes on 1/2/4 workers.
+
 ### Changed
 
 - Workspace version 0.4.0.
+- `SceneEntity::components` holds `SceneComponent`s (name, version, value); `SceneEntity` has a
+  `prefab` field. `instantiate` refuses prefab instances without a library.
 
 ## [0.3.0] - 2026-12-15
 

@@ -12,8 +12,11 @@
 //! - **Snapshots** ([`Snapshot`]): the registered state of a world, taken before play mode and
 //!   restored when it stops.
 //!
-//! Not yet: migrations between type versions, prefabs, a binary encoding, asynchronous loading
-//! (the rest of roadmap M4).
+//! - **Versions and migrations**, **opaque** unregistered components, **prefabs** with overrides
+//!   and nesting ([`PrefabLibrary`]), a **binary encoding** with decoder limits
+//!   ([`SceneData::to_binary`], [`DecodeLimits`]), **asynchronous loading** ([`SceneLoader`],
+//!   [`SceneQueue`], [`SceneStep`]), **checkpoints** ([`Checkpoints`]) and **record and replay**
+//!   of `FrameInput` ([`Recorder`], [`Replayer`]).
 //!
 //! ```
 //! use pragma_runtime_scene::{Capture, LoadMode, load_from_str, save_to_string};

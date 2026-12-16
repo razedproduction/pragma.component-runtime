@@ -126,15 +126,15 @@ documented fatal paths.
 
 - [x] `TypeRegistry` with stable names and versions; reflection with field enumeration, typed
       and dynamic field access, inspector metadata and a derive macro (#50) — E3
-- [ ] Migrations between type versions (#23)
-- [x] Scene data model and the text encoding, with round-trip proptests (#24, #51) — E4; the binary encoding by benchmark and fuzzing stays open
+- [x] Migrations between type versions (#23, #52) — E4
+- [x] Scene data model and the text encoding, with round-trip proptests (#24, #51) and the binary encoding, chosen by benchmark with decoder limits and proptest fuzzing (#24, #52) — E4
 - [x] Instantiation with remapping, atomic, hierarchy through commands (#51) — E4
-- [ ] Instantiation as an exclusive step; prefabs with overrides and nesting; opaque unknown types
+- [x] Instantiation as an exclusive step; prefabs with overrides and nesting; opaque unknown types (#52) — E4
 - [x] Snapshots of the registered state, restored on stop (#51) — E4
-- [ ] Asynchronous loading with limits; recovery checkpoints (fault-tolerance §3.7)
-- [ ] `FrameInput` recording (ring, file) and replay (#28)
-- [ ] Tests: round trips; migrations; decoder limits; replay of a recorded `runtime_sim`
-      session reproduces every hash
+- [x] Asynchronous loading with limits; recovery checkpoints (fault-tolerance §3.7) (#52) — E4; the supervisor's use of the recovery file is M2
+- [x] `FrameInput` recording (ring, file) and replay (#28, #52) — E4
+- [x] Tests: round trips; migrations; decoder limits; replay of a recorded `runtime_sim`
+      session reproduces every hash — E4
 
 ## M5 — Settings, pacing and diagnostics (0.5.0)
 

@@ -1,5 +1,9 @@
 //! Record a `runtime_sim` session and replay it: every hash comes back (DECISIONS #28).
-#![allow(clippy::unwrap_used, clippy::expect_used, clippy::arithmetic_side_effects)]
+#![allow(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::arithmetic_side_effects
+)]
 
 use std::time::Duration;
 

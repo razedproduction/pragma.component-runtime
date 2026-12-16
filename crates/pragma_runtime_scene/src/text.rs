@@ -14,6 +14,8 @@
 //! (`"a\n"`), entity references (`@7`, `@none`), structs `(x: 1.0, y: 2.0)` (tuple fields are
 //! named `0`, `1`), enum variants `Name` and `Name(field: v)`, lists `[a, b]`, options `none`
 //! and `some(v)`. A variant named like a keyword (`true`, `some`, ...) is written `$some`.
+//! A component may carry the version of its type (`component game.Hp #2 value`), an entity may be
+//! a prefab instance (`prefab "name"` and `override <id> <component> "<path>" <value>` lines).
 //! Whitespace is free, a trailing comma is allowed, `//` starts a comment (not preserved).
 
 use std::fmt::Write as _;
