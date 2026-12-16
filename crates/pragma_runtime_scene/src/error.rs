@@ -155,6 +155,9 @@ impl ParseLimits {
 #[derive(Debug, Clone, PartialEq, thiserror::Error)]
 #[non_exhaustive]
 pub enum SceneError {
+    /// No more scene ids are available.
+    #[error("scene id space exhausted")]
+    IdExhausted,
     /// The text is not a valid scene.
     #[error(transparent)]
     Parse(#[from] ParseError),

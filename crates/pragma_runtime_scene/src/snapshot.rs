@@ -50,6 +50,7 @@ struct SnapEntity {
 #[derive(Debug, Clone, PartialEq)]
 pub struct Snapshot {
     entities: Vec<SnapEntity>,
+    next: u64,
 }
 
 /// What [`Snapshot::restore`] did.
@@ -106,7 +107,10 @@ impl Snapshot {
                     .unwrap_or_default(),
             });
         }
-        Ok(Self { entities })
+        Ok(Self {
+            entities,
+            next: crate::world::cursor(world),
+        })
     }
 
     /// The number of entities in the snapshot.
@@ -235,6 +239,7 @@ impl Snapshot {
             }
         }
         report.restored = now.len();
+        crate::world::refresh(world, self.next)?;
         Ok(report)
     }
 }

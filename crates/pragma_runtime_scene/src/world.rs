@@ -90,7 +90,7 @@ pub fn with_descendants(world: &World, roots: &[Entity]) -> Result<Vec<Entity>, 
 
 /// The ids of `entities`: the entity's own [`SceneId`] unless another entity of the list holds
 /// it too, the rest numbered above the largest, in entity order.
-fn plan_ids(world: &World, entities: &[Entity]) -> BTreeMap<Entity, u64> {
+fn plan_ids(world: &World, entities: &[Entity]) -> Result<BTreeMap<Entity, u64>, SceneError> {
     let mut ids: BTreeMap<Entity, u64> = BTreeMap::new();
     let mut used: BTreeSet<u64> = BTreeSet::new();
     for &e in entities {
@@ -101,17 +101,95 @@ fn plan_ids(world: &World, entities: &[Entity]) -> BTreeMap<Entity, u64> {
             ids.insert(e, id);
         }
     }
-    let mut next = used.last().map_or(0, |m| m.saturating_add(1));
+    let mut next = cursor(world).max(used.last().map_or(0, |m| m.saturating_add(1)));
     for &e in entities {
         if let std::collections::btree_map::Entry::Vacant(slot) = ids.entry(e) {
-            while used.contains(&next) || next == NO_ENTITY_ID {
-                next = next.saturating_add(1);
-            }
-            used.insert(next);
-            slot.insert(next);
+            slot.insert(allocate(&mut next)?);
         }
     }
-    ids
+    Ok(ids)
+}
+
+#[derive(Default)]
+struct Index {
+    next: u64,
+    live: BTreeMap<u64, Entity>,
+}
+
+pub(crate) fn cursor(world: &World) -> u64 {
+    world.resource::<Index>().map_or(0, |i| i.next)
+}
+
+fn allocate(next: &mut u64) -> Result<u64, SceneError> {
+    let id = *next;
+    *next = id.checked_add(1).ok_or(SceneError::IdExhausted)?;
+    Ok(id)
+}
+
+/// Resolves an assigned id. Raw ECS despawns invalidate the result immediately.
+/// After direct ECS inserts call [`assign_scene_ids`] before lookup.
+#[must_use]
+pub fn resolve_scene_id(world: &World, id: SceneId) -> Option<Entity> {
+    let e = *world.resource::<Index>()?.live.get(&id.0)?;
+    (world.get::<SceneId>(e) == Some(&id)).then_some(e)
+}
+
+/// Creates an empty scene entity with a fresh stable id.
+///
+/// ```
+/// use pragma_runtime_scene::{spawn_scene_entity, despawn_scene_entity, resolve_scene_id, SceneId};
+/// use pragma_runtime_scene::app::core::pragma_ecs::World;
+/// let mut world = World::new();
+/// let entity = spawn_scene_entity(&mut world)?;
+/// assert_eq!(resolve_scene_id(&world, SceneId(0)), Some(entity));
+/// despawn_scene_entity(&mut world, entity)?;
+/// assert_eq!(resolve_scene_id(&world, SceneId(0)), None);
+/// # Ok::<(), pragma_runtime_scene::SceneError>(())
+/// ```
+///
+/// # Errors
+/// Returns an error on id exhaustion or an ECS failure.
+pub fn spawn_scene_entity(world: &mut World) -> Result<Entity, SceneError> {
+    if !world.contains_resource::<Index>() {
+        refresh(world, 0)?;
+    }
+    let mut next = cursor(world);
+    let id = allocate(&mut next)?;
+    let entity = world.spawn_bundle((SceneId(id),))?;
+    if let Some(index) = world.resource_mut::<Index>() {
+        index.next = next;
+        index.live.insert(id, entity);
+    }
+    Ok(entity)
+}
+
+/// Despawns one entity after the caller has detached its hierarchy links.
+/// See [`spawn_scene_entity`] for an example.
+///
+/// # Errors
+/// Returns the ECS error for a stale handle.
+pub fn despawn_scene_entity(world: &mut World, entity: Entity) -> Result<(), SceneError> {
+    let id = world.get::<SceneId>(entity).copied();
+    world.despawn(entity)?;
+    if let Some(id) = id
+        && let Some(index) = world.resource_mut::<Index>()
+        && index.live.get(&id.0) == Some(&entity)
+    {
+        index.live.remove(&id.0);
+    }
+    Ok(())
+}
+
+pub(crate) fn refresh(world: &mut World, mut next: u64) -> Result<(), SceneError> {
+    let mut live = BTreeMap::new();
+    for e in all_entities(world)? {
+        if let Some(id) = world.get::<SceneId>(e) {
+            next = next.max(id.0.saturating_add(1));
+            live.insert(id.0, e);
+        }
+    }
+    world.insert_resource(Index { live, next });
+    Ok(())
 }
 
 /// Gives every entity without a [`SceneId`] (or with one another entity holds too) a fresh
@@ -137,7 +215,7 @@ fn plan_ids(world: &World, entities: &[Entity]) -> BTreeMap<Entity, u64> {
 /// World errors.
 pub fn assign_scene_ids(world: &mut World) -> Result<usize, SceneError> {
     let entities = all_entities(world)?;
-    let ids = plan_ids(world, &entities);
+    let ids = plan_ids(world, &entities)?;
     let mut changed = 0_usize;
     for (entity, id) in ids {
         if world.get::<SceneId>(entity) != Some(&SceneId(id)) {
@@ -145,6 +223,7 @@ pub fn assign_scene_ids(world: &mut World) -> Result<usize, SceneError> {
             changed = changed.saturating_add(1);
         }
     }
+    refresh(world, cursor(world))?;
     Ok(changed)
 }
 
@@ -212,10 +291,13 @@ pub fn capture(
         }
     };
 
-    let ids = plan_ids(world, &entities);
+    let ids = plan_ids(world, &entities)?;
 
     let mut warnings = Vec::new();
     let mut scene = SceneData::new();
+    if ids.values().all(|id| id.saturating_add(1) < cursor(world)) {
+        scene.next_id = cursor(world);
+    }
     for &e in &entities {
         let Some(&id) = ids.get(&e) else { continue };
         let mut out = SceneEntity::new(id);
@@ -324,6 +406,10 @@ pub fn save_to_file(
 pub enum LoadMode {
     /// The scene's entities are added to the world's.
     Add,
+    /// Require every incoming id to be free, for undo.
+    Preserve,
+    /// Allocate new ids for every entity, for duplication and templates.
+    Fresh,
     /// Every entity the world had is despawned once the scene is in; resources stay.
     Replace,
 }
@@ -426,8 +512,7 @@ pub fn load_from_file(
 /// Spawns the entities of `scene` into `world`: components by stable name through the
 /// registry (unregistered and read-only ones skipped with a warning), entity references
 /// remapped to the new entities, then the hierarchy rebuilt with
-/// [`HierarchyCommand::SetParent`] in sibling order. Each new entity gets a [`SceneId`] unless
-/// the world already has an entity with that id.
+/// [`HierarchyCommand::SetParent`] in sibling order. Each new entity gets a [`SceneId`] according to [`LoadMode`].
 ///
 /// Atomic: on an error everything spawned is despawned again and the world is as it was
 /// (`Replace` despawns the old entities only after the scene is completely in).
@@ -467,17 +552,42 @@ pub fn instantiate(
         return Err(SceneError::UnresolvedPrefab { entity, prefab });
     }
     let old: Vec<Entity> = match mode {
-        LoadMode::Add => Vec::new(),
+        LoadMode::Add | LoadMode::Fresh | LoadMode::Preserve => Vec::new(),
         LoadMode::Replace => all_entities(world)?,
     };
     let mut taken: BTreeSet<u64> = BTreeSet::new();
-    if mode == LoadMode::Add {
+    if mode != LoadMode::Replace {
         let mut query = Query::<&SceneId>::new()?;
         taken.extend(query.iter(world)?.map(|id| id.get()));
     }
 
+    let mut next = if mode == LoadMode::Replace {
+        scene.next_id
+    } else {
+        cursor(world)
+    };
+    for id in &taken {
+        next = next.max(id.saturating_add(1));
+    }
+    if mode != LoadMode::Fresh {
+        for entity in &scene.entities {
+            if mode == LoadMode::Preserve && taken.contains(&entity.id) {
+                return Err(SceneError::DuplicateEntity { id: entity.id });
+            }
+            next = next.max(entity.id.saturating_add(1));
+        }
+    }
+    let mut assigned = BTreeMap::new();
+    for entity in &scene.entities {
+        let id = if mode == LoadMode::Fresh || taken.contains(&entity.id) {
+            allocate(&mut next)?
+        } else {
+            entity.id
+        };
+        assigned.insert(entity.id, id);
+    }
     let mut spawned: Vec<Entity> = Vec::new();
-    let result = build(world, types, scene, &taken, &mut spawned);
+    let result = build(world, types, scene, &assigned, &mut spawned);
     let loaded = match result {
         Ok(loaded) => loaded,
         Err(error) => {
@@ -491,6 +601,7 @@ pub fn instantiate(
     for &e in &old {
         world.despawn(e)?;
     }
+    refresh(world, next)?;
     Ok(loaded)
 }
 
@@ -498,7 +609,7 @@ fn build(
     world: &mut World,
     types: &TypeRegistry,
     scene: &SceneData,
-    taken: &BTreeSet<u64>,
+    assigned: &BTreeMap<u64, u64>,
     spawned: &mut Vec<Entity>,
 ) -> Result<Loaded, SceneError> {
     let mut map: BTreeMap<u64, Entity> = BTreeMap::new();
@@ -574,8 +685,8 @@ fn build(
         if !opaque.is_empty() {
             world.insert(e, OpaqueComponents(opaque))?;
         }
-        if !taken.contains(&entity.id) {
-            world.insert(e, SceneId(entity.id))?;
+        if let Some(&id) = assigned.get(&entity.id) {
+            world.insert(e, SceneId(id))?;
         }
     }
     for entity in &scene.entities {

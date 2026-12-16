@@ -124,6 +124,25 @@ documented fatal paths.
 
 ## M4 — Scenes, record and replay (0.4.0)
 
+### E4 import step 0a review (2026-12-16)
+
+[Implementation diff](https://github.com/razedproduction/pragma.component-runtime/compare/077aec1...37783a7)
+on `codex/runtime-scene-ids`. Scene spawn, despawn and lookup now share a world index.
+Fresh allocates ids for copies. Preserve checks conflicts before undo. Add assigns ids
+on collision. Snapshot restore and both file encodings retain the allocation cursor.
+See #53 for compatibility and the raw ECS synchronization contract.
+
+Windows checks passed on Rust 1.99 with fmt, strict workspace and each-feature Clippy,
+workspace tests including doctests and replay, rustdoc, audit (warnings), deny and
+release runtime_sim verification over 300 frames with 1, 2 and 4 workers. Rust 1.88
+all-target workspace tests passed with a separate final scene rerun. Workspace doctests
+passed on retry after a concurrent rebuild invalidated compiled dependencies.
+
+Linux and hosted CI remain unverified. Editor command migration and engine integration
+follow separately. Review question — should cursor-bearing files use a new version
+marker to improve diagnostics in older readers?
+
+
 - [x] `TypeRegistry` with stable names and versions; reflection with field enumeration, typed
       and dynamic field access, inspector metadata and a derive macro (#50) — E3
 - [x] Migrations between type versions (#23, #52) — E4

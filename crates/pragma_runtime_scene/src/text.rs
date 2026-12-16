@@ -47,6 +47,9 @@ impl SceneData {
     pub fn to_text(&self) -> String {
         let mut out = String::new();
         let _ = writeln!(out, "pragma-scene {FORMAT_VERSION}");
+        if self.next_id != 0 {
+            let _ = writeln!(out, "next {}", self.next_id);
+        }
         for entity in &self.entities {
             out.push('\n');
             write_entity(&mut out, entity);
@@ -539,6 +542,14 @@ impl Parser<'_> {
             ));
         }
         let mut scene = SceneData::new();
+        self.skip_ws();
+        let header = self.pos;
+        if self.ident() == "next" {
+            self.skip_ws();
+            scene.next_id = self.uint("the next scene id")?;
+        } else {
+            self.pos = header;
+        }
         loop {
             self.skip_ws();
             if self.peek().is_none() {
