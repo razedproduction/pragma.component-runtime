@@ -108,7 +108,8 @@ The same rules as pragma.core, checked in CI on every PR:
 - **Pure Rust.** No C/C++ compiled into the dependency tree (`cargo deny`, `tools/audit_workspace.py`).
 - **No panics in the library.** `unwrap`/`expect`/`panic!`/unchecked indexing are denied by lints;
   failures are typed `#[non_exhaustive]` errors or reported faults.
-- **No `unsafe`** in any crate (`#![forbid(unsafe_code)]`, [DECISIONS #6](DECISIONS.md)).
+- **No `unsafe`** in any crate (`#![forbid(unsafe_code)]`, [DECISIONS #6](DECISIONS.md)). The only
+  `unsafe` is a counting test allocator, budgeted in `layers.toml` (#42).
 - **Layered.** Crates depend only on lower layers (`layers.toml`).
 - **Deterministic.** The same world hashes per frame on any worker count, both frame modes and
   both platforms (from M1, against golden files).
