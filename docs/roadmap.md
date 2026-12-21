@@ -13,7 +13,7 @@ the hierarchy part of M3 and the registry and scene part of M4, pulled ahead of 
 Legend: ✅ done · 🚧 in progress · 📋 planned
 
 **Versions.** Every completed step of the editor slice and every completed milestone is the next
-minor release (DECISIONS #49): 0.1.0 = M1 (E0), 0.2.0 = E1, 0.3.0 = E3. "next" in the table is the minor
+minor release (DECISIONS #49): 0.1.0 = M1 (E0), 0.2.0 = E1, 0.3.0 = E3, 0.4.0 = M4 (E4). "next" in the table is the minor
 version after the last release when the milestone completes.
 
 | Milestone | Version | Essence | Status |
@@ -22,7 +22,7 @@ version after the last release when the milestone completes.
 | M1 | 0.1.0 | The loop: `App`, modules and their graph, phases on `pragma_ecs` schedules, time and clocks, fixed step, headless runner, `RuntimeReport`, determinism, allocation-free frame | ✅ |
 | M2 | next | Fault tolerance: attribution, circuit breaker, quarantine, recovery policies, hang monitor, crash reports, sentinel and safe mode, bounded shutdown, fault injection | 🚧 (module callbacks caught, E1) |
 | M3 | next | Transforms and states: the hierarchy, propagation, floating origin, interpolation; app states | 🚧 (hierarchy and propagation, E1) |
-| M4 | next | Scenes: type registry, migrations, text and binary encodings, prefabs, instantiation, snapshots, record and replay | 🚧 (the type registry and reflection, E3) |
+| M4 | 0.4.0 | Scenes: type registry, migrations, text and binary encodings, prefabs, instantiation, snapshots, record and replay | ✅ (E3–E4) |
 | M5 | next | Settings, pacing and diagnostics: the settings registry and layers, frame pacing modes, budgets and degradation, `tracing`/`puffin`, `Health` | 📋 |
 | M6 | next | Engine support I: the runner hook, suspend/resume, async results and hot reload through `FrameInput` — what pragma.engine's platform, input and assets modules need | 🚧 (the runner hook, E1) |
 | M7 | next | Engine support II: the render stage as a task, pipelined frames, fault forwarding from component reports — what pragma.engine's renderer, physics, audio and UI modules need | 📋 |
