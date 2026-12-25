@@ -23,6 +23,7 @@ version after the last release when the milestone completes.
 | M2 | next | Fault tolerance: attribution, circuit breaker, quarantine, recovery policies, hang monitor, crash reports, sentinel and safe mode, bounded shutdown, fault injection | 🚧 (module callbacks caught, E1) |
 | M3 | next | Transforms and states: the hierarchy, propagation, floating origin, interpolation; app states | 🚧 (hierarchy and propagation, E1) |
 | M4 | 0.4.0 | Scenes: type registry, migrations, text and binary encodings, prefabs, instantiation, snapshots, record and replay | ✅ (E3–E4) |
+| M4b | next | Prefab links: a copy remembers its prefab, its own values are told apart, a change of the prefab reaches every copy | 📋 |
 | M5 | next | Settings, pacing and diagnostics: the settings registry and layers, frame pacing modes, budgets and degradation, `tracing`/`puffin`, `Health` | 📋 |
 | M6 | next | Engine support I: the runner hook, suspend/resume, async results and hot reload through `FrameInput` — what pragma.engine's platform, input and assets modules need | 🚧 (the runner hook, E1) |
 | M7 | next | Engine support II: the render stage as a task, pipelined frames, fault forwarding from component reports — what pragma.engine's renderer, physics, audio and UI modules need | 📋 |
@@ -154,6 +155,36 @@ marker to improve diagnostics in older readers?
 - [x] `FrameInput` recording (ring, file) and replay (#28, #52) — E4
 - [x] Tests: round trips; migrations; decoder limits; replay of a recorded `runtime_sim`
       session reproduces every hash — E4
+
+## M4b — Prefab links
+
+Requested by the owner on 2026-12-25 (DECISIONS #54). M4 flattens a prefab when a scene is loaded and
+forgets where the copy came from, so a saved scene no longer follows its prefab. This milestone
+keeps the link. The editor's prefab milestone (pragma.component-editor M3) needs it.
+
+- [ ] The world keeps, for each copy, its prefab and the prefab entity behind each of its entities;
+      nested prefabs keep the whole chain
+- [ ] Saving writes the link and the copy's own values instead of the expansion, in both encodings;
+      an unchanged copy stays a few lines of text
+- [ ] The scene ids of a copy's entities are the same after save and load, so references, selection
+      and history that point into a copy stay valid
+- [ ] Queries for tools: is this value the copy's own or the prefab's, and from which level; how many
+      copies does a prefab have
+- [ ] Operations: reset a value to the prefab's, apply a value or a whole copy to the prefab, unlink a copy
+- [ ] A changed prefab updates its copies at one point of the frame, in a fixed order, and keeps their own
+      values; if the update fails, the world is untouched
+- [ ] A missing or broken prefab gives a warning; the link and the copy's own values survive a save
+- [ ] Snapshots, checkpoints and replays keep the links; scenes of the older format load as before
+- [ ] Limits on nesting and expanded entities stay; fuzzing covers the new records
+- [ ] Benchmark: load, save and update of a scene with many copies, against the flattened scene
+
+**Done when:** a scene with 1000 copies of a prefab is saved and loaded with its links; one change of the
+prefab reaches all of them except the values that a copy has changed itself, with identical world
+hashes on 1, 2 and 4 workers.
+
+**Open, to be settled at the start of the milestone:** entities and components added to or removed from
+a copy (recorded as differences or refused; never lost silently), and the exact form of the
+format change.
 
 ## M5 — Settings, pacing and diagnostics (0.5.0)
 

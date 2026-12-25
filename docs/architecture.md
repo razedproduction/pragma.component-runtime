@@ -405,6 +405,15 @@ app.add_system_to(Update, "game/combat", combat, |c| c.run_in(Game::Playing))?;
   a scene cannot introduce a cycle either.
 - **Prefabs** are scenes with overrides (a property path + value) and nesting, resolved before
   instantiation; a cycle of prefabs is a load error.
+- **Prefab links** (planned, M4b, DECISIONS #54). Today the copy is flattened and the link is lost
+  after loading. The plan: a *scene* is a level and a *prefab* is a reusable object, stored as a scene
+  with one root. Each copy in the world remembers its prefab and which prefab entity each of its
+  entities came from; everything else about the entities stays ordinary, so systems and queries do
+  not know about prefabs and pay nothing for them. A value of a copy that differs through an
+  edit is its own (an override); the rest follows the prefab. With nested prefabs the outermost level
+  that sets a value wins. Saving writes link and overrides. A changed prefab is applied to its copies
+  by an exclusive step in a fixed order, all or nothing. Unlinking removes the record and leaves
+  plain entities.
 - **Untrusted input** (mods, downloaded levels, a corrupt file): limits on entity count, depth,
   string and array sizes, total bytes; every value validated by its type's deserializer; an
   unknown component type is kept as an opaque, round-trippable blob with a warning, so a scene
