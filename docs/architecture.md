@@ -349,7 +349,8 @@ pub struct Children(Vec<Entity>); // no public constructor; kept in the order of
   3. the results are written back in a fixed order.
   A static level costs nothing; a moving character costs its own subtree. The order of
   computation never changes the result, so propagation is deterministic on any worker count.
-- **Large worlds.** `f32` positions with a **floating origin**: a `WorldOrigin` resource moves in
+- **Large worlds.** To be replaced by places in `f64` after a measurement (DECISIONS #55); not built. The
+  earlier design: `f32` positions with a **floating origin**: a `WorldOrigin` resource moves in
   whole cells when the focus entity leaves a cell; roots are rebased in one exclusive step, and
   the shift is published as an event that the physics and renderer integration modules turn
   into their components' own shift commands (integration.md §2). `f64` transforms are a growth
@@ -651,6 +652,6 @@ Targets and methodology are in [performance.md](performance.md).
 - **Editor** (pragma.component-editor): runs the runtime in edit mode (simulation phases
   disabled, `PostUpdate`/`Extract`/render stage on) and reads and writes scenes through the
   registry.
-- **`f64` transforms** and per-region origins for very large worlds.
+- **`f64` transforms** and per-region origins for very large worlds: now the direction for M3 (DECISIONS #55).
 - **Custom phases**, if a real game needs one, by a new decision (#11).
 - **Hot-reloadable game code** stays out (needs dynamic libraries, DECISIONS #9).
