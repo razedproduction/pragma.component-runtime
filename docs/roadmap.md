@@ -117,7 +117,12 @@ documented fatal paths.
 - [x] Propagation as an exclusive step from the changed set (a kept `Query` with `Changed<T>`);
       orphans of plain despawns detached (the per-frame parent check until pragma_ecs E4);
       parallel subtrees; iterative walk (#47) — E1
-- [ ] Floating origin and its event; `Interpolate` with `alpha`
+- [ ] **Large worlds** (#55): the place of an object in the world in `f64`, instead of a floating origin. Measured before it is
+      built: propagation, memory and extraction with 100 000 and a million objects, 0 %, 10 % and 100 % moving, against
+      today's `f32`. To be answered with it: what a root gives as its place (`Transform` is `f32`, and of a root it is
+      the place in the world), the scene format and its migration, the inspector, and what physics gets. Tests: a movement of 1 cm
+      looks the same at the origin and 1000 km away; two players 5000 km apart in one world are both exact
+- [ ] `Interpolate` with `alpha`
 - [ ] App states: `State<S>`, `NextState<S>`, `on_enter`/`on_exit`, `run_in` through the enable
       flag (#25)
 - [x] Tests: propagation against a sequential recursive oracle; random command sequences never
@@ -212,7 +217,7 @@ they need from the runtime.
       their determinism run
 - [ ] Fault forwarding API for component reports (`FrameReport`, `PhysicsHealth`, UI reports)
       into `Fault`s attributed to the forwarding module
-- [ ] Interpolation `alpha` and the floating-origin event as the physics and renderer modules
+- [ ] Interpolation `alpha` and the places of large worlds (#55) as the physics and renderer modules
       consume them
 
 ## Editor slice
